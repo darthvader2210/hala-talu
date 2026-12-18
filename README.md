@@ -14,11 +14,11 @@ Edit **`config.js`** only:
 - `cities`: the cities on the home screen (name, country, lat, lon)
 - `sync`: Firebase settings for syncing lists between devices (same project as Leak Hunt). Set `enabled: false` to keep lists in the browser only.
 
-Commit the change and GitHub Pages republishes in about a minute.
+Commit the change and GitHub Pages republishes in about a minute. GitHub caches files for 10 minutes, so after editing `config.js`, `app.js` or `app.css`, bump the `?v=3` number on its link in `index.html` (for example to `?v=4`) and the change shows at once.
 
 ## Where the data comes from
 
-- Places: [OpenStreetMap](https://www.openstreetmap.org) via the Overpass API (`diet:halal=only` is fully halal, `diet:halal=yes` has halal options, and places with "halal" in the name are shown only when asked). Results are cached in the browser for 24 hours.
+- Places: [OpenStreetMap](https://www.openstreetmap.org) via the Overpass API (overpass-api.de, then maps.vk.com, then overpass.private.coffee; each gets 20 seconds) (`diet:halal=only` is fully halal, `diet:halal=yes` has halal options, and places with "halal" in the name are shown only when asked). Results are cached in the browser for 24 hours.
 - City search: [Photon](https://photon.komoot.io)
 - Map: OpenStreetMap tiles with Leaflet
 - Lists sync: Firebase Realtime Database at `ws/<sync.key>/places`
