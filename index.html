@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hala Talu</title>
+<meta name="description" content="Halal places to eat, anywhere in the world: search by city, cuisine and type, see them on a map, and keep a list of where to go next.">
+<meta name="theme-color" content="#0f2a1e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230f2a1e'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' text-anchor='middle' fill='%23e9f27a'%3EH%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prata&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="./app.css">
+<script src="./config.js"></script>
+</head>
+<body>
+<a class="skip" href="#results">Skip to results</a>
+
+<header class="bar">
+  <a class="wordmark" href="#" data-go="home" id="wordmark">Hala Talu</a>
+
+  <form class="search" id="searchForm" role="search" autocomplete="off">
+    <label class="visually-hidden" for="q">City, area or address</label>
+    <svg class="search__icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" name="q" type="search" placeholder="Search a city, area or airport" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list" enterkeyhint="search">
+    <ul class="suggest" id="suggest" role="listbox" hidden></ul>
+  </form>
+
+  <button class="btn btn--ghost btn--icon-text" type="button" id="nearMe">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
+    <span>Near me</span>
+  </button>
+
+  <nav class="tabs" aria-label="Sections">
+    <a href="#" data-go="home" class="tab" id="tabExplore">Explore</a>
+    <a href="#saved" data-go="saved" class="tab" id="tabSaved">Want to go <span class="count num" id="savedCount"></span></a>
+    <a href="#visited" data-go="visited" class="tab" id="tabVisited">Been there <span class="count num" id="visitedCount"></span></a>
+  </nav>
+</header>
+
+<!-- Home -->
+<main id="home" class="home" tabindex="-1">
+  <div class="home__inner">
+    <h1 id="greeting">Where are we eating today?</h1>
+    <p class="home__tagline" id="tagline">Halal places to eat, anywhere you travel.</p>
+    <div class="home__actions">
+      <button class="btn btn--primary" type="button" id="nearMeHome">Find halal food near me</button>
+      <button class="btn btn--secondary" type="button" id="focusSearch">Search a city</button>
+    </div>
+
+    <h2 class="home__head">Pick a city</h2>
+    <ul class="cities" id="cities"></ul>
+
+    <h2 class="home__head" id="recentHead" hidden>Recently looked at</h2>
+    <ul class="recent" id="recent" hidden></ul>
+
+    <p class="home__note">Places come from <a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">OpenStreetMap</a>, mapped by people around the world. Halal status can change, so check with the restaurant when it matters.</p>
+  </div>
+</main>
+
+<!-- Explore -->
+<section id="explore" class="explore" hidden aria-labelledby="placeTitle">
+  <div class="panel" id="panel">
+    <div class="panel__head">
+      <h1 id="placeTitle">Halal food</h1>
+      <p class="panel__sub" id="placeSub" aria-live="polite"></p>
+    </div>
+
+    <div class="types" role="group" aria-label="Type of place" id="types"></div>
+
+    <div class="chips" role="group" aria-label="Quick filters" id="chips"></div>
+
+    <div class="toolbar">
+      <label class="select">
+        <span>Sort</span>
+        <select id="sort">
+          <option value="distance">Nearest</option>
+          <option value="detail">Most details</option>
+          <option value="name">A to Z</option>
+        </select>
+      </label>
+      <label class="select">
+        <span>Within</span>
+        <select id="radius">
+          <option value="1">1 km</option>
+          <option value="2">2 km</option>
+          <option value="3">3 km</option>
+          <option value="5">5 km</option>
+          <option value="10">10 km</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="results" id="results" tabindex="-1" aria-busy="false"></div>
+  </div>
+
+  <div class="mapwrap" id="mapwrap">
+    <div id="map" role="region" aria-label="Map of the places in the list"></div>
+    <button class="btn btn--secondary btn--small searcharea" type="button" id="searchArea" hidden>Search this area</button>
+  </div>
+
+  <button class="btn btn--primary viewtoggle" type="button" id="viewToggle" aria-pressed="false">Map</button>
+</section>
+
+<!-- Saved / visited -->
+<main id="lists" class="lists" hidden tabindex="-1">
+  <div class="lists__inner">
+    <h1 id="listTitle">Want to go</h1>
+    <p class="lists__sub" id="listSub"></p>
+    <div id="listBody"></div>
+  </div>
+</main>
+
+<!-- Place detail -->
+<dialog class="sheet" id="detail" aria-labelledby="dName">
+  <div class="sheet__inner" id="detailBody"></div>
+</dialog>
+
+<!-- All filters -->
+<dialog class="sheet sheet--filters" id="filters" aria-labelledby="fTitle">
+  <form method="dialog" class="sheet__inner filters" id="filterForm">
+    <div class="sheet__top">
+      <h2 id="fTitle">All filters</h2>
+      <button class="iconbtn" value="close" aria-label="Close filters"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div id="filterGroups"></div>
+    <div class="sheet__foot">
+      <button class="btn btn--ghost" type="button" id="clearFilters">Clear all</button>
+      <button class="btn btn--primary" value="apply" id="applyFilters">Show places</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<footer class="foot" id="foot">
+  <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Map tiles by OpenStreetMap. Search by <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a>.</p>
+  <p id="syncNote"></p>
+</footer>
+
+<noscript><p class="noscript">Hala Talu needs JavaScript to search for places.</p></noscript>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" defer></script>
+<script src="./app.js" defer></script>
+</body>
+</html>

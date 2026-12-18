@@ -1,0 +1,926 @@
+/* Hala Talu: halal places to eat, anywhere. Plain JavaScript, no build step. */
+(function () {
+  "use strict";
+
+  const CFG = window.HALA_CONFIG || {};
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem("hala:" + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem("hala:" + k, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } }
+  };
+
+  /* ---------------- Icons ---------------- */
+  const I = {
+    heart: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+    check: '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+    dir: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 21l9-5 9 5z"/></svg>',
+    photo: '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><circle cx="12" cy="12" r="3.5"/></svg>',
+    close: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    star: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>'
+  };
+
+  /* ---------------- Labels ---------------- */
+  const TYPES = [
+    { id: "all", label: "All" },
+    { id: "restaurant", label: "Restaurants" },
+    { id: "quick", label: "Quick bites" },
+    { id: "cafe", label: "Cafés & desserts" },
+    { id: "sweets", label: "Bakeries & sweets" },
+    { id: "court", label: "Food courts" },
+    { id: "shop", label: "Butchers & grocers" }
+  ];
+  const TYPE_NAME = { restaurant: "Restaurant", quick: "Quick bites", cafe: "Café", sweets: "Bakery & sweets", court: "Food court", shop: "Halal shop" };
+
+  const CUISINE = {
+    arab: "Arabic", lebanese: "Lebanese", middle_eastern: "Middle Eastern", persian: "Persian", iranian: "Persian", turkish: "Turkish", kurdish: "Kurdish",
+    egyptian: "Egyptian", moroccan: "Moroccan", afghan: "Afghan", syrian: "Syrian", yemeni: "Yemeni", emirati: "Emirati", saudi: "Saudi", palestinian: "Palestinian", iraqi: "Iraqi", uzbek: "Uzbek", uyghur: "Uyghur",
+    indian: "Indian", pakistani: "Pakistani", bangladeshi: "Bangladeshi", south_indian: "South Indian", north_indian: "North Indian", sri_lankan: "Sri Lankan", nepalese: "Nepalese", hyderabadi: "Hyderabadi", kerala: "Kerala",
+    malaysian: "Malaysian", indonesian: "Indonesian", singaporean: "Singaporean", thai: "Thai", filipino: "Filipino", vietnamese: "Vietnamese",
+    chinese: "Chinese", japanese: "Japanese", korean: "Korean",
+    african: "African", ethiopian: "Ethiopian", senegalese: "Senegalese", somali: "Somali", nigerian: "Nigerian",
+    mediterranean: "Mediterranean", greek: "Greek", italian: "Italian", spanish: "Spanish", french: "French", british: "British", european: "European", german: "German", russian: "Russian", balkan: "Balkan", bosnian: "Bosnian", georgian: "Georgian",
+    american: "American", mexican: "Mexican", brazilian: "Brazilian", peruvian: "Peruvian", caribbean: "Caribbean", asian: "Asian", international: "International", regional: "Local",
+    burger: "Burgers", pizza: "Pizza", kebab: "Kebab", shawarma: "Shawarma", doner: "Döner", chicken: "Chicken", fried_chicken: "Fried chicken", wings: "Wings", grill: "Grill", barbecue: "Barbecue", bbq: "Barbecue",
+    steak_house: "Steak", steak: "Steak", meat: "Meat", seafood: "Seafood", fish: "Fish", fish_and_chips: "Fish & chips", sandwich: "Sandwiches", noodle: "Noodles", ramen: "Ramen", sushi: "Sushi", curry: "Curry", biryani: "Biryani",
+    falafel: "Falafel", mandi: "Mandi", dumplings: "Dumplings", hot_pot: "Hot pot", salad: "Salads", soup: "Soup", breakfast: "Breakfast", brunch: "Brunch",
+    coffee_shop: "Coffee", tea: "Tea", dessert: "Desserts", cake: "Cakes", pastry: "Pastries", ice_cream: "Ice cream", bubble_tea: "Bubble tea", juice: "Juice", crepe: "Crêpes", waffle: "Waffles", donut: "Doughnuts", bakery: "Bakery", baklava: "Baklava", kunafa: "Kunafa"
+  };
+  const cuisineLabel = (v) => CUISINE[v] || v.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+
+  const FEATURES = [
+    { id: "takeaway", label: "Takeaway" },
+    { id: "delivery", label: "Delivery" },
+    { id: "outdoor", label: "Outdoor seating" },
+    { id: "wheelchair", label: "Wheelchair access" },
+    { id: "veg", label: "Vegetarian options" },
+    { id: "contact", label: "Has a phone or website" }
+  ];
+
+  const HALAL = {
+    only: { badge: "Fully halal", title: "Fully halal", text: "Mapped as serving only halal food." },
+    yes: { badge: "Halal options", title: "Has halal options", text: "Mapped as offering halal food, but not everything on the menu may be halal. Ask before you order." },
+    name: { badge: "Says halal", title: "Says halal in its name", text: "The name mentions halal, but nobody has confirmed it on the map yet. Check with the staff." }
+  };
+  const LEVELS = { strict: ["only"], options: ["only", "yes"], all: ["only", "yes", "name"] };
+  const LEVEL_LABEL = { strict: "Fully halal only", options: "Fully halal + halal options", all: "Everything, including unconfirmed" };
+
+  /* ---------------- State ---------------- */
+  const S = {
+    view: "home",
+    center: null, label: "", sub: "", radius: Number(CFG.defaultRadiusKm) || 3,
+    level: LEVELS[CFG.defaultHalalLevel] ? CFG.defaultHalalLevel : "strict",
+    type: "all", cuisines: new Set(), open: false, noalc: false, certified: false, features: new Set(), sort: "distance",
+    raw: [], places: [], shown: 40, loading: false, error: null, fromGeo: false,
+    hot: null
+  };
+  let me = LS.get("me", null); // { lat, lon, t }
+
+  /* ---------------- Geometry ---------------- */
+  function distKm(a, b) {
+    const R = 6371, r = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  const fmtKm = (k) => (k < 1 ? Math.round(k * 1000 / 10) * 10 + " m" : (k < 10 ? k.toFixed(1) : Math.round(k)) + " km");
+
+  /* ---------------- Opening hours (common OSM forms) ---------------- */
+  const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+  const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  function parseHours(str) {
+    if (!str) return null;
+    const s = str.trim();
+    if (s === "24/7") return { always: true, week: DAYS.map(() => [[0, 1440]]) };
+    if (/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|week|sunrise|sunset|dawn|dusk|easter)\b|\[|"/i.test(s)) return null;
+    const week = DAYS.map(() => null);
+    const rules = s.split(/\s*;\s*|\s*\|\|\s*/).filter(Boolean);
+    for (let rule of rules) {
+      rule = rule.replace(/^(PH|SH)\b[^A-Za-z0-9]*/, "");
+      if (/^(PH|SH)/.test(rule) || !rule) continue;
+      const m = rule.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?\s*,?\s*)+)?\s*(.*)$/);
+      if (!m) return null;
+      const dayPart = (m[1] || "").replace(/\s+/g, "").replace(/,$/, "");
+      let timePart = (m[2] || "").replace(/,?\s*PH.*$/, "").trim();
+      const days = new Set();
+      if (!dayPart) DAYS.forEach((_, i) => days.add(i));
+      else for (const seg of dayPart.split(",")) {
+        if (!seg) continue;
+        const [a, b] = seg.split("-");
+        const ia = DAYS.indexOf(a), ib = b ? DAYS.indexOf(b) : ia;
+        if (ia < 0 || ib < 0) return null;
+        for (let i = ia; ; i = (i + 1) % 7) { days.add(i); if (i === ib) break; }
+      }
+      let spans;
+      if (/^(off|closed)$/i.test(timePart)) spans = [];
+      else if (timePart === "24/7" || timePart === "00:00-24:00") spans = [[0, 1440]];
+      else {
+        spans = [];
+        for (const t of timePart.split(/\s*,\s*/)) {
+          const mm = t.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\+?$/);
+          if (!mm) return null;
+          let a = +mm[1] * 60 + +mm[2], b = +mm[3] * 60 + +mm[4];
+          if (b <= a) b += 1440;
+          spans.push([a, b]);
+        }
+      }
+      days.forEach((d) => { week[d] = spans; });
+    }
+    if (week.every((d) => d === null)) return null;
+    return { week: week.map((d) => d || []) };
+  }
+  function openState(h, now) {
+    if (!h) return null;
+    const d = (now.getDay() + 6) % 7, t = now.getHours() * 60 + now.getMinutes();
+    const prev = (d + 6) % 7;
+    if (h.week[d].some(([a, b]) => t >= a && t < b)) return true;
+    if (h.week[prev].some(([, b]) => b > 1440 && t + 1440 < b)) return true;
+    return false;
+  }
+  const fmtMin = (m) => { m %= 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+  const fmtSpans = (sp) => (sp.length ? sp.map(([a, b]) => (a === 0 && b === 1440 ? "Open 24 hours" : fmtMin(a) + "–" + fmtMin(b))).join(", ") : "Closed");
+  // Opening hours only make sense in the place's own time. Trust the device clock when she is near, or in the same time zone.
+  function sameClock(center) {
+    if (!center) return false;
+    if (me && distKm(me, center) < 400) return true;
+    const devOffset = -new Date().getTimezoneOffset() / 60;
+    return Math.abs(center.lon / 15 - devOffset) <= 1.25;
+  }
+
+  /* ---------------- Normalise OSM ---------------- */
+  function halalOf(t) {
+    const v = (t["diet:halal"] || t.halal || "").toLowerCase();
+    if (v === "no") return null;
+    if (v === "only") return "only";
+    if (v === "yes" || v === "limited") return "yes";
+    if (t.butcher === "halal") return "only";
+    const nm = (t.name || "") + " " + (t["name:en"] || "");
+    if (/halal|حلال|helal/i.test(nm)) return "name";
+    return null;
+  }
+  function typeOf(t) {
+    const a = t.amenity, s = t.shop;
+    if (a === "restaurant") return "restaurant";
+    if (a === "fast_food") return "quick";
+    if (a === "cafe" || a === "ice_cream") return "cafe";
+    if (a === "food_court") return "court";
+    if (s === "bakery" || s === "pastry" || s === "confectionery") return "sweets";
+    if (s) return "shop";
+    return "restaurant";
+  }
+  const yes = (v) => v === "yes" || v === "only" || v === "designated";
+  function norm(el) {
+    const t = el.tags || {};
+    const lat = el.lat != null ? el.lat : el.center && el.center.lat;
+    const lon = el.lon != null ? el.lon : el.center && el.center.lon;
+    const halal = halalOf(t);
+    if (lat == null || !halal) return null;
+    const name = t["name:en"] || t.name || t.brand || "";
+    if (!name) return null;
+    const cuisines = (t.cuisine || "").toLowerCase().split(/\s*[;,]\s*/).filter(Boolean);
+    const alc = (t["drink:alcohol"] || t.alcohol || "").toLowerCase();
+    const p = {
+      id: el.type + "/" + el.id, name, local: t["name:en"] && t.name && t.name !== t["name:en"] ? t.name : "",
+      lat, lon, halal, type: typeOf(t), cuisines,
+      alcohol: t["diet:alcohol_free"] === "only" || alc === "no" ? "no" : (alc && alc !== "no" ? "yes" : ""),
+      cert: t["halal:certification"] || t["diet:halal:certification"] || t["halal:certified"] || "",
+      takeaway: yes(t.takeaway), delivery: yes(t.delivery), outdoor: yes(t.outdoor_seating), wheelchair: t.wheelchair === "yes",
+      veg: yes(t["diet:vegetarian"]) || yes(t["diet:vegan"]),
+      phone: t.phone || t["contact:phone"] || "", website: t.website || t["contact:website"] || "",
+      instagram: t["contact:instagram"] || "", facebook: t["contact:facebook"] || "",
+      hours: t.opening_hours || "",
+      addr: [[t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), t["addr:city"] || t["addr:suburb"]].filter(Boolean).join(", "),
+      edited: el.timestamp || ""
+    };
+    p.detail = ["cuisines", "hours", "phone", "website", "addr"].reduce((n, k) => n + (p[k] && p[k].length ? 1 : 0), 0) + (p.cert ? 1 : 0);
+    return p;
+  }
+
+  /* ---------------- Overpass ---------------- */
+  const ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+  function buildQuery(c, km) {
+    const a = `(around:${Math.round(km * 1000)},${c.lat.toFixed(5)},${c.lon.toFixed(5)})`;
+    const food = '["amenity"~"^(restaurant|fast_food|cafe|food_court|ice_cream)$"]';
+    const shops = '["shop"~"^(bakery|pastry|confectionery|butcher|supermarket|convenience|deli|greengrocer)$"]';
+    return `[out:json][timeout:25];(
+nwr${food}["diet:halal"~"^(only|yes|limited)$"]${a};
+nwr${food}["halal"~"^(only|yes)$"]${a};
+nwr${shops}["diet:halal"~"^(only|yes)$"]${a};
+nwr["shop"="butcher"]["butcher"="halal"]${a};
+nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|حلال",i]${a};
+);out center meta 700;`;
+  }
+  async function overpass(query, signal) {
+    let lastErr = "network";
+    for (const url of ENDPOINTS) {
+      try {
+        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
+        if (res.ok) return await res.json();
+        lastErr = res.status === 429 || res.status === 504 ? "busy" : "server";
+      } catch (e) {
+        if (e.name === "AbortError") throw e;
+        lastErr = "network";
+      }
+    }
+    const err = new Error(lastErr); err.kind = lastErr; throw err;
+  }
+  function cacheKey(c, km) { return "q:" + c.lat.toFixed(3) + "," + c.lon.toFixed(3) + "," + km; }
+  function readCache(k) {
+    const all = LS.get("cache", {});
+    const hit = all[k];
+    return hit && Date.now() - hit.t < 24 * 3600e3 ? hit.d : null;
+  }
+  function writeCache(k, d) {
+    const all = LS.get("cache", {});
+    all[k] = { t: Date.now(), d };
+    const keys = Object.keys(all).sort((a, b) => all[b].t - all[a].t);
+    keys.slice(12).forEach((x) => delete all[x]);
+    LS.set("cache", all);
+  }
+
+  let inflight = null;
+  async function load() {
+    if (!S.center) return;
+    if (inflight) inflight.abort();
+    const ctl = new AbortController(); inflight = ctl;
+    S.loading = true; S.error = null; S.shown = 40;
+    renderExplore();
+    const key = cacheKey(S.center, S.radius);
+    try {
+      let data = readCache(key);
+      if (!data) {
+        const json = await overpass(buildQuery(S.center, S.radius), ctl.signal);
+        const seen = new Set();
+        data = (json.elements || []).map(norm).filter((p) => p && !seen.has(p.id) && seen.add(p.id));
+        writeCache(key, data);
+      }
+      S.raw = data.map((p) => Object.assign({}, p, { dist: distKm(S.center, p) }));
+    } catch (e) {
+      if (e.name === "AbortError") return;
+      S.raw = []; S.error = e.kind || "network";
+    }
+    S.loading = false; inflight = null;
+    renderExplore(true);
+  }
+
+  /* ---------------- Filtering ---------------- */
+  function passBase(p, opts = {}) {
+    const lv = opts.level || S.level;
+    if (!LEVELS[lv].includes(p.halal)) return false;
+    if (!opts.ignoreType && S.type !== "all" && p.type !== S.type) return false;
+    if (!opts.ignoreCuisine && S.cuisines.size && !p.cuisines.some((c) => S.cuisines.has(c))) return false;
+    if (S.noalc && p.alcohol === "yes") return false;
+    if (S.certified && !p.cert) return false;
+    if (S.open && openNow(p) !== true) return false;
+    for (const f of S.features) {
+      if (f === "contact") { if (!p.phone && !p.website) return false; }
+      else if (!p[f]) return false;
+    }
+    return true;
+  }
+  const hoursCache = new Map();
+  function hoursOf(p) { if (!hoursCache.has(p.hours)) hoursCache.set(p.hours, parseHours(p.hours)); return hoursCache.get(p.hours); }
+  function openNow(p) { return sameClock(S.center) ? openState(hoursOf(p), new Date()) : null; }
+  function apply() {
+    const list = S.raw.filter((p) => passBase(p));
+    const by = {
+      distance: (a, b) => a.dist - b.dist,
+      detail: (a, b) => b.detail - a.detail || a.dist - b.dist,
+      name: (a, b) => a.name.localeCompare(b.name)
+    }[S.sort];
+    list.sort((a, b) => (a.halal === b.halal || S.sort !== "distance" ? 0 : 0) || by(a, b));
+    S.places = list;
+  }
+  function activeFilterCount() {
+    return S.cuisines.size + S.features.size + (S.open ? 1 : 0) + (S.noalc ? 1 : 0) + (S.certified ? 1 : 0) + (S.type !== "all" ? 1 : 0) + (S.level !== "strict" ? 1 : 0);
+  }
+
+  /* ---------------- Personal store + Firebase sync ---------------- */
+  const store = {
+    places: LS.get("places", {}),
+    ref: null,
+    key: (id) => id.replace("/", "_"),
+    get(id) { return this.places[this.key(id)]; },
+    put(p, patch) {
+      const k = this.key(p.id);
+      const prev = this.places[k] || {
+        id: p.id, name: p.name, lat: p.lat, lon: p.lon, halal: p.halal, type: p.type, cuisines: p.cuisines,
+        city: S.label || "", snap: JSON.stringify(p)
+      };
+      const next = Object.assign({}, prev, patch, { updated: Date.now() });
+      if (!next.saved && !next.visited && !next.note && !next.rating && !next.verdict) delete this.places[k];
+      else this.places[k] = next;
+      LS.set("places", this.places);
+      if (this.ref) this.ref.child(k).set(this.places[k] || null).catch(() => toast("Saved on this device. Sync will retry."));
+      renderCounts();
+    },
+    list(kind) { return Object.values(this.places).filter((x) => x[kind]); }
+  };
+  function startSync() {
+    const sc = CFG.sync || {};
+    const note = $("#syncNote");
+    if (!sc.enabled || !sc.key || !sc.firebase || !window.firebase) {
+      note.textContent = "Your lists are kept in this browser.";
+      return;
+    }
+    try {
+      const app = firebase.apps.find((a) => a.name === "hala") || firebase.initializeApp(sc.firebase, "hala");
+      store.ref = app.database().ref("ws/" + sc.key + "/places");
+      store.ref.on("value", (snap) => {
+        const remote = snap.val() || {};
+        let changed = false;
+        for (const [k, v] of Object.entries(remote)) {
+          const l = store.places[k];
+          if (!l || (v.updated || 0) > (l.updated || 0)) { store.places[k] = v; changed = true; }
+        }
+        for (const [k, v] of Object.entries(store.places)) {
+          if (!remote[k]) store.ref.child(k).set(v).catch(() => {});
+        }
+        if (changed) { LS.set("places", store.places); renderCounts(); if (S.view === "saved" || S.view === "visited") renderLists(); }
+      }, () => { note.textContent = "Sync is off right now. Your lists are kept in this browser."; });
+      note.textContent = "Your lists sync across your devices.";
+    } catch (e) {
+      note.textContent = "Your lists are kept in this browser.";
+    }
+  }
+
+  /* ---------------- Geocoding (Photon) ---------------- */
+  async function photon(q) {
+    const u = "https://photon.komoot.io/api/?limit=6&lang=en&q=" + encodeURIComponent(q);
+    const res = await fetch(u);
+    if (!res.ok) throw new Error("geo");
+    const j = await res.json();
+    return (j.features || []).map((f) => {
+      const pr = f.properties || {}, [lon, lat] = f.geometry.coordinates;
+      const name = pr.name || pr.city || pr.street || q;
+      const sub = [pr.city && pr.city !== name ? pr.city : "", pr.state, pr.country].filter(Boolean).join(", ");
+      const big = ["country", "state", "county"].includes(pr.type) || ["country", "state"].includes(pr.osm_value);
+      return { name, sub, lat, lon, km: pr.type === "city" ? 3 : big ? 5 : 2 };
+    });
+  }
+  async function reverse(lat, lon) {
+    try {
+      const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=en`);
+      const j = await res.json();
+      const pr = (j.features && j.features[0] && j.features[0].properties) || {};
+      return { name: pr.district || pr.locality || pr.city || "Near you", sub: [pr.city, pr.country].filter(Boolean).join(", ") };
+    } catch (e) { return { name: "Near you", sub: "" }; }
+  }
+
+  /* ---------------- Routing (state in the URL) ---------------- */
+  function writeHash(replace) {
+    let h = "";
+    if (S.view === "explore" && S.center) {
+      const q = new URLSearchParams({ lat: S.center.lat.toFixed(5), lon: S.center.lon.toFixed(5), r: S.radius, label: S.label });
+      if (S.sub) q.set("sub", S.sub);
+      if (S.level !== "strict") q.set("halal", S.level);
+      if (S.type !== "all") q.set("type", S.type);
+      if (S.cuisines.size) q.set("cuisine", [...S.cuisines].join(","));
+      if (S.features.size) q.set("has", [...S.features].join(","));
+      if (S.open) q.set("open", "1");
+      if (S.noalc) q.set("noalc", "1");
+      if (S.certified) q.set("cert", "1");
+      if (S.sort !== "distance") q.set("sort", S.sort);
+      h = "#explore?" + q.toString();
+    } else if (S.view === "saved") h = "#saved";
+    else if (S.view === "visited") h = "#visited";
+    if (location.hash !== h) {
+      if (replace) history.replaceState(null, "", h || location.pathname);
+      else history.pushState(null, "", h || location.pathname);
+    }
+  }
+  function readHash() {
+    const h = location.hash.slice(1);
+    if (h.startsWith("explore?")) {
+      const q = new URLSearchParams(h.slice(8));
+      const lat = +q.get("lat"), lon = +q.get("lon");
+      if (!isFinite(lat) || !isFinite(lon)) return go("home", true);
+      const prev = S.center;
+      S.center = { lat, lon }; S.label = q.get("label") || "Here"; S.sub = q.get("sub") || "";
+      const r = +q.get("r"); S.radius = [1, 2, 3, 5, 10].includes(r) ? r : S.radius;
+      S.level = LEVELS[q.get("halal")] ? q.get("halal") : "strict";
+      S.type = TYPES.some((t) => t.id === q.get("type")) ? q.get("type") : "all";
+      S.cuisines = new Set((q.get("cuisine") || "").split(",").filter(Boolean));
+      S.features = new Set((q.get("has") || "").split(",").filter(Boolean));
+      S.open = q.get("open") === "1"; S.noalc = q.get("noalc") === "1"; S.certified = q.get("cert") === "1";
+      S.sort = ["distance", "detail", "name"].includes(q.get("sort")) ? q.get("sort") : "distance";
+      show("explore");
+      const moved = !prev || prev.lat !== lat || prev.lon !== lon || S.lastRadius !== S.radius;
+      S.lastRadius = S.radius;
+      if (moved || (!S.raw.length && !S.loading)) load(); else renderExplore();
+    } else if (h === "saved" || h === "visited") { show(h); renderLists(); }
+    else show("home");
+  }
+  function go(view, replace) { S.view = view; writeHash(replace); readHash(); }
+  window.addEventListener("popstate", readHash);
+
+  function show(view) {
+    S.view = view;
+    $("#home").hidden = view !== "home";
+    $("#explore").hidden = view !== "explore";
+    $("#lists").hidden = !(view === "saved" || view === "visited");
+    document.body.classList.toggle("is-explore", view === "explore");
+    $("#tabExplore").setAttribute("aria-current", view === "home" || view === "explore" ? "page" : "false");
+    $("#tabSaved").setAttribute("aria-current", view === "saved" ? "page" : "false");
+    $("#tabVisited").setAttribute("aria-current", view === "visited" ? "page" : "false");
+    if (view === "explore") { ensureMap(); setTimeout(() => map && map.invalidateSize(), 0); }
+    else document.body.classList.remove("show-map");
+  }
+
+  function searchAt(place, opts = {}) {
+    S.center = { lat: place.lat, lon: place.lon };
+    S.label = place.name; S.sub = place.sub || "";
+    if (place.km) S.radius = place.km;
+    S.raw = []; S.fromGeo = !!opts.geo;
+    addRecent(place);
+    go("explore");
+  }
+  function addRecent(p) {
+    if (!p.name || p.name === "Near you") return;
+    const r = LS.get("recent", []).filter((x) => x.name !== p.name);
+    r.unshift({ name: p.name, sub: p.sub || "", lat: p.lat, lon: p.lon });
+    LS.set("recent", r.slice(0, 6));
+  }
+
+  function nearMe() {
+    if (!navigator.geolocation) { toast("This browser can't share your location. Search a city instead."); return; }
+    toast("Finding where you are…");
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const { latitude: lat, longitude: lon } = pos.coords;
+      me = { lat, lon, t: Date.now() }; LS.set("me", me);
+      const where = await reverse(lat, lon);
+      searchAt({ name: where.name, sub: where.sub, lat, lon, km: 2 }, { geo: true });
+    }, (err) => {
+      toast(err.code === 1 ? "Location is blocked. Allow it in the browser, or search a city." : "Couldn't get your location. Try again or search a city.");
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  }
+
+  /* ---------------- Map ---------------- */
+  let map = null, layer = null, meLayer = null, markers = new Map(), lastFit = "";
+  function ensureMap() {
+    if (map || !window.L) return;
+    map = L.map("map", { zoomControl: true, attributionControl: true, worldCopyJump: true }).setView([25.2, 55.27], 12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+    meLayer = L.layerGroup().addTo(map);
+    map.on("moveend", debounce(() => {
+      if (!S.center || S.loading) return;
+      const c = map.getCenter();
+      $("#searchArea").hidden = distKm(S.center, { lat: c.lat, lon: c.lng }) < Math.max(0.6, S.radius * 0.45);
+    }, 400));
+  }
+  function renderMap(fit) {
+    if (!map) return;
+    layer.clearLayers(); markers.clear(); meLayer.clearLayers();
+    if (me && S.center && distKm(me, S.center) < 50) {
+      L.marker([me.lat, me.lon], { icon: L.divIcon({ className: "", html: '<div class="pin pin--me" title="You"></div>', iconSize: [16, 16] }), keyboard: false, interactive: false }).addTo(meLayer);
+    }
+    S.places.slice(0, 400).forEach((p) => {
+      const m = L.marker([p.lat, p.lon], {
+        icon: L.divIcon({ className: "", html: `<div class="pin pin--${p.halal}" data-pin="${esc(p.id)}"></div>`, iconSize: [16, 16] }),
+        title: p.name, alt: p.name, riseOnHover: true
+      });
+      m.bindPopup(`<b>${esc(p.name)}</b>${esc(HALAL[p.halal].badge)}${p.cuisines.length ? ", " + esc(p.cuisines.slice(0, 2).map(cuisineLabel).join(", ")) : ""}<br><a href="#" data-open="${esc(p.id)}">See details</a>`);
+      m.addTo(layer); markers.set(p.id, m);
+    });
+    const sig = S.center ? S.center.lat + "," + S.center.lon + "," + S.radius : "";
+    if (fit && sig !== lastFit && S.center) {
+      lastFit = sig;
+      const pts = S.places.slice(0, 60).map((p) => [p.lat, p.lon]);
+      if (pts.length) map.fitBounds(L.latLngBounds(pts.concat([[S.center.lat, S.center.lon]])).pad(0.12), { maxZoom: 16 });
+      else map.setView([S.center.lat, S.center.lon], S.radius >= 5 ? 12 : 14);
+      $("#searchArea").hidden = true;
+    }
+  }
+  function hotPin(id, on) {
+    const el = document.querySelector(`[data-pin="${CSS.escape(id)}"]`);
+    if (el) el.classList.toggle("is-hot", on);
+  }
+
+  /* ---------------- Rendering ---------------- */
+  function renderHome() {
+    const n = (CFG.herName || "").trim();
+    $("#greeting").textContent = n ? (CFG.greeting || "Where are we eating, {name}?").replace("{name}", n) : (CFG.greetingNoName || "Where are we eating today?");
+    $("#tagline").textContent = CFG.tagline || "";
+    document.title = CFG.siteName || "Hala Talu";
+    $("#wordmark").textContent = CFG.siteName || "Hala Talu";
+    $("#cities").innerHTML = (CFG.cities || []).map((c, i) => `<li><button type="button" data-city="${i}"><span class="city">${esc(c.name)}</span><span class="country">${esc(c.country)}</span></button></li>`).join("");
+    const rec = LS.get("recent", []);
+    $("#recentHead").hidden = $("#recent").hidden = !rec.length;
+    $("#recent").innerHTML = rec.map((c, i) => `<li><button type="button" data-recent="${i}"><b>${esc(c.name)}</b><span>${esc(c.sub)}</span></button></li>`).join("");
+  }
+  function renderCounts() {
+    const s = store.list("saved").length, v = store.list("visited").length;
+    $("#savedCount").textContent = s || "";
+    $("#visitedCount").textContent = v || "";
+  }
+
+  function badge(p) { return `<span class="badge badge--${p.halal}">${esc(HALAL[p.halal].badge)}</span>`; }
+  function metaLine(p, withOpen) {
+    const parts = [];
+    parts.push(`<span>${esc(TYPE_NAME[p.type])}</span>`);
+    if (p.cuisines.length) parts.push(`<span>${esc(p.cuisines.slice(0, 3).map(cuisineLabel).join(", "))}</span>`);
+    if (withOpen) {
+      const o = openNow(p);
+      if (o === true) parts.push('<span class="open">Open now</span>');
+      else if (o === false) parts.push('<span class="closed">Closed now</span>');
+    }
+    if (p.alcohol === "no") parts.push("<span>No alcohol</span>");
+    if (p.cert) parts.push("<span>Certified</span>");
+    return parts.join("");
+  }
+  function rowHTML(p, opts = {}) {
+    const mine = store.get(p.id);
+    const saved = mine && mine.saved;
+    return `<li class="row" data-id="${esc(p.id)}">
+      <button type="button" class="row__name" data-open="${esc(p.id)}">${esc(p.name)}</button>
+      <div class="row__side">
+        <button type="button" class="iconbtn" data-save="${esc(p.id)}" aria-pressed="${saved ? "true" : "false"}" aria-label="${saved ? "Remove from Want to go" : "Add to Want to go"}: ${esc(p.name)}">${I.heart}</button>
+        ${opts.dist !== false && p.dist != null ? `<span class="row__dist">${fmtKm(p.dist)}</span>` : ""}
+      </div>
+      <div class="row__meta">${badge(p)}${metaLine(p, opts.open !== false)}</div>
+      ${opts.note ? `<p class="row__note">${opts.note}</p>` : ""}
+    </li>`;
+  }
+
+  function renderTypes() {
+    const counts = {};
+    S.raw.forEach((p) => { if (passBase(p, { ignoreType: true })) counts[p.type] = (counts[p.type] || 0) + 1; });
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    $("#types").innerHTML = TYPES.filter((t) => t.id === "all" || counts[t.id] || S.type === t.id).map((t) =>
+      `<button type="button" class="type" data-type="${t.id}" aria-pressed="${S.type === t.id}">${esc(t.label)}${S.raw.length ? `<span class="num">${t.id === "all" ? total : counts[t.id] || 0}</span>` : ""}</button>`).join("");
+  }
+  function cuisineCounts() {
+    const m = new Map();
+    S.raw.forEach((p) => { if (passBase(p, { ignoreCuisine: true })) p.cuisines.forEach((c) => m.set(c, (m.get(c) || 0) + 1)); });
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }
+  function renderChips() {
+    const extra = S.level === "strict" ? S.raw.filter((p) => p.halal === "yes" && passBase(p, { level: "options" })).length : 0;
+    const nf = activeFilterCount();
+    const chips = [`<button type="button" class="chip chip--filters" id="openFilters"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>All filters${nf ? ` <span class="num">(${nf})</span>` : ""}</button>`];
+    chips.push(`<button type="button" class="chip" data-chip="level" aria-pressed="${S.level !== "strict"}">Halal options too${extra ? ` <span class="num">+${extra}</span>` : ""}</button>`);
+    if (sameClock(S.center)) chips.push(`<button type="button" class="chip" data-chip="open" aria-pressed="${S.open}">Open now</button>`);
+    chips.push(`<button type="button" class="chip" data-chip="noalc" aria-pressed="${S.noalc}">No alcohol</button>`);
+    const top = cuisineCounts().slice(0, 5).map(([c]) => c);
+    S.cuisines.forEach((c) => { if (!top.includes(c)) top.unshift(c); });
+    top.slice(0, 6).forEach((c) => chips.push(`<button type="button" class="chip" data-cuisine="${esc(c)}" aria-pressed="${S.cuisines.has(c)}">${esc(cuisineLabel(c))}</button>`));
+    $("#chips").innerHTML = chips.join("");
+  }
+
+  function renderExplore(fit) {
+    if (S.view !== "explore") return;
+    $("#placeTitle").textContent = S.label ? `Halal food in ${S.label}` : "Halal food";
+    $("#sort").value = S.sort; $("#radius").value = String(S.radius);
+    const res = $("#results");
+    res.setAttribute("aria-busy", S.loading ? "true" : "false");
+    if (S.loading) {
+      $("#placeSub").textContent = `Looking within ${S.radius} km${S.sub ? " of " + S.label + ", " + S.sub : ""}…`;
+      res.innerHTML = `<ul class="skel" aria-hidden="true">${"<li><span></span><span></span></li>".repeat(6)}</ul><p class="visually-hidden">Loading places</p>`;
+      $("#types").innerHTML = ""; $("#chips").innerHTML = "";
+      return;
+    }
+    if (S.error) {
+      $("#placeSub").textContent = "";
+      const busy = S.error === "busy";
+      res.innerHTML = `<div class="state"><h2>${busy ? "The map service is busy" : "Couldn't load places"}</h2>
+        <p>${busy ? "Too many people are searching right now. Wait half a minute, then try again." : "Check your connection, then try again."}</p>
+        <button type="button" class="btn btn--secondary" id="retry">Try again</button></div>`;
+      $("#types").innerHTML = ""; $("#chips").innerHTML = "";
+      renderMap(false);
+      return;
+    }
+    apply();
+    renderTypes(); renderChips();
+    const n = S.places.length;
+    $("#placeSub").textContent = `${n} ${n === 1 ? "place" : "places"} within ${S.radius} km${S.sub ? ", " + S.sub : ""}`;
+    if (!n) {
+      const wider = S.radius < 10;
+      const looser = S.level === "strict" && S.raw.some((p) => p.halal === "yes");
+      const filtered = activeFilterCount() > (S.level !== "strict" ? 1 : 0);
+      res.innerHTML = `<div class="state"><h2>No ${S.level === "strict" ? "fully halal " : "halal "}places here yet</h2>
+        <p>${filtered ? "Your filters hide everything nearby." : looser ? "There are places with halal options nearby." : "Nobody has mapped one in this area yet."}</p>
+        ${filtered ? '<button type="button" class="btn btn--secondary" data-act="clear">Clear filters</button>'
+          : looser ? '<button type="button" class="btn btn--secondary" data-act="options">Show halal options</button>'
+          : wider ? '<button type="button" class="btn btn--secondary" data-act="wider">Search a wider area</button>' : ""}</div>`;
+      renderMap(fit);
+      return;
+    }
+    res.innerHTML = `<ul class="list">${S.places.slice(0, S.shown).map((p) => rowHTML(p)).join("")}</ul>
+      ${n > S.shown ? `<div class="more"><button type="button" class="btn btn--ghost" data-act="more">Show ${Math.min(40, n - S.shown)} more</button></div>` : ""}`;
+    renderMap(fit);
+  }
+
+  function renderLists() {
+    const kind = S.view === "visited" ? "visited" : "saved";
+    $("#listTitle").textContent = kind === "visited" ? "Been there" : "Want to go";
+    const items = store.list(kind).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    $("#listSub").textContent = items.length ? `${items.length} ${items.length === 1 ? "place" : "places"}` : "";
+    if (!items.length) {
+      $("#listBody").innerHTML = `<div class="state"><h2>Nothing here yet</h2><p>${kind === "visited" ? "Open a place and tap Been there after you eat, then rate it and leave a note." : "Tap the heart on any place to keep it for your trip."}</p><button type="button" class="btn btn--secondary" data-go="home">Find places</button></div>`;
+      return;
+    }
+    const groups = new Map();
+    items.forEach((x) => { const g = x.city || "Other places"; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); });
+    $("#listBody").innerHTML = [...groups.entries()].map(([g, xs]) => `<section class="group"><h2>${esc(g)}</h2><ul class="list">${xs.map((x) => {
+      const p = snapOf(x);
+      const bits = [];
+      if (x.rating) bits.push(`Your rating ${x.rating} of 5`);
+      if (x.verdict) bits.push({ sure: "Halal felt right", unsure: "Not sure about halal", doubt: "Doubts about halal" }[x.verdict]);
+      if (x.note) bits.push(esc(x.note));
+      return rowHTML(p, { dist: false, open: false, note: bits.length ? bits.join(". ") : "" });
+    }).join("")}</ul></section>`).join("");
+  }
+  function snapOf(x) {
+    try { return Object.assign(JSON.parse(x.snap), { dist: null }); }
+    catch (e) { return { id: x.id, name: x.name, lat: x.lat, lon: x.lon, halal: x.halal || "only", type: x.type || "restaurant", cuisines: x.cuisines || [], dist: null }; }
+  }
+
+  /* ---------------- Detail sheet ---------------- */
+  const mosqueCache = new Map();
+  function findPlace(id) {
+    return S.raw.find((p) => p.id === id) || (store.get(id) && snapOf(store.get(id)));
+  }
+  function openDetail(id) {
+    const p = findPlace(id);
+    if (!p) return;
+    const mine = store.get(p.id) || {};
+    const h = HALAL[p.halal];
+    const hours = hoursOf(p);
+    const today = (new Date().getDay() + 6) % 7;
+    const live = sameClock(p) ? openState(hours, new Date()) : null;
+    const hrs = hours
+      ? `<ul class="hours">${hours.week.map((sp, i) => `<li class="${i === today && sameClock(p) ? "is-today" : ""}"><span>${DAY_NAMES[i]}</span><span>${esc(fmtSpans(sp))}</span></li>`).join("")}</ul>`
+      : (p.hours ? esc(p.hours) : "");
+    const web = p.website ? (/^https?:/i.test(p.website) ? p.website : "https://" + p.website) : "";
+    const ig = p.instagram ? (/^https?:/i.test(p.instagram) ? p.instagram : "https://instagram.com/" + p.instagram.replace(/^@/, "")) : "";
+    const also = ["takeaway", "delivery", "outdoor", "wheelchair", "veg"].filter((k) => p[k]).map((k) => FEATURES.find((f) => f.id === k).label);
+    const facts = [
+      ["Type", [TYPE_NAME[p.type]].concat(p.cuisines.map(cuisineLabel)).join(", ")],
+      p.addr ? ["Address", esc(p.addr)] : null,
+      hrs ? ["Hours", (live === true ? '<span class="open">Open now</span><br>' : live === false ? "Closed now<br>" : "") + hrs] : ["Hours", "Not on the map. Call ahead."],
+      p.phone ? ["Phone", `<a href="tel:${esc(p.phone.split(";")[0].replace(/\s+/g, ""))}">${esc(p.phone.split(";")[0])}</a>`] : null,
+      web ? ["Website", `<a href="${esc(web)}" target="_blank" rel="noopener">${esc(web.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, ""))}</a>`] : null,
+      ig ? ["Instagram", `<a href="${esc(ig)}" target="_blank" rel="noopener">${esc(p.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "@").replace(/\/$/, ""))}</a>`] : null,
+      ["Alcohol", p.alcohol === "no" ? "Not served" : p.alcohol === "yes" ? "Served" : "Unknown"],
+      ["Certificate", p.cert ? esc(p.cert) : "None on the map"],
+      also.length ? ["Also", esc(also.join(", "))] : null
+    ].filter(Boolean);
+    const gq = encodeURIComponent(p.name + " " + p.lat.toFixed(5) + "," + p.lon.toFixed(5));
+    const edited = p.edited ? new Date(p.edited).toLocaleDateString(undefined, { month: "short", year: "numeric" }) : "";
+    $("#detailBody").innerHTML = `
+      <div class="sheet__top">
+        <div>
+          <h2 id="dName">${esc(p.name)}</h2>
+          ${p.local ? `<p class="d-local">${esc(p.local)}</p>` : ""}
+        </div>
+        <button type="button" class="iconbtn" data-close aria-label="Close">${I.close}</button>
+      </div>
+      <div class="d-status ${p.halal !== "only" ? "is-" + p.halal : ""}"><b>${esc(h.title)}</b><p>${esc(h.text)}${p.cert ? " Certificate: " + esc(p.cert) + "." : ""}</p></div>
+      <div class="d-actions">
+        <button type="button" class="btn ${mine.saved ? "btn--primary" : "btn--secondary"}" data-save="${esc(p.id)}" aria-pressed="${!!mine.saved}">${I.heart}<span>${mine.saved ? "In Want to go" : "Want to go"}</span></button>
+        <button type="button" class="btn ${mine.visited ? "btn--primary" : "btn--secondary"}" data-visit="${esc(p.id)}" aria-pressed="${!!mine.visited}">${I.check}<span>${mine.visited ? "Been there" : "Mark been there"}</span></button>
+        <a class="btn btn--ghost" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">${I.dir}<span>Directions</span></a>
+        <a class="btn btn--ghost" href="https://www.google.com/maps/search/?api=1&query=${gq}" target="_blank" rel="noopener">${I.photo}<span>Photos &amp; reviews</span></a>
+      </div>
+      <dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
+      <div class="mine">
+        <h3>Nearby mosques</h3>
+        <div id="mosques"><button type="button" class="btn btn--ghost btn--small" data-mosques="${esc(p.id)}">Find mosques within 1.5 km</button></div>
+      </div>
+      <div class="mine" id="mineBox">${mineHTML(p, mine)}</div>
+      <p class="d-foot">From OpenStreetMap${edited ? ", last changed " + esc(edited) : ""}. <a href="https://www.openstreetmap.org/${esc(p.id)}" target="_blank" rel="noopener">See on OpenStreetMap</a>. Wrong halal status? <a href="https://www.openstreetmap.org/note/new#map=19/${p.lat}/${p.lon}" target="_blank" rel="noopener">Tell the mappers</a>.</p>`;
+    const d = $("#detail");
+    d.dataset.id = p.id;
+    if (!d.open) d.showModal();
+    d.scrollTop = 0;
+    if (mosqueCache.has(p.id)) renderMosques(p, mosqueCache.get(p.id));
+    markHot(p.id);
+  }
+  function mineHTML(p, mine) {
+    if (!mine.visited) return `<h3>Your notes</h3><p class="hint">Mark it as Been there to rate it and note how the halal side felt.</p>`;
+    const v = mine.verdict || "";
+    return `<h3>Your notes</h3>
+      <div class="stars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-rate="${n}" aria-pressed="${(mine.rating || 0) >= n}" aria-label="${n} of 5">${I.star}</button>`).join("")}</div>
+      <div class="verdict" role="group" aria-label="How did the halal side feel?">
+        ${[["sure", "Felt sure it was halal"], ["unsure", "Not sure"], ["doubt", "Had doubts"]].map(([k, l]) => `<button type="button" class="chip" data-verdict="${k}" aria-pressed="${v === k}">${l}</button>`).join("")}
+      </div>
+      <label class="field"><span>Note to self</span><textarea id="noteBox" maxlength="600" placeholder="What to order, who to ask, prayer room…">${esc(mine.note || "")}</textarea></label>`;
+  }
+  async function loadMosques(p) {
+    const box = $("#mosques");
+    box.innerHTML = '<p class="hint">Looking…</p>';
+    try {
+      const q = `[out:json][timeout:20];nwr["amenity"="place_of_worship"]["religion"="muslim"](around:1500,${p.lat},${p.lon});out center tags 12;`;
+      const j = await overpass(q);
+      const list = (j.elements || []).map((e) => {
+        const lat = e.lat != null ? e.lat : e.center.lat, lon = e.lon != null ? e.lon : e.center.lon;
+        const t = e.tags || {};
+        return { name: t["name:en"] || t.name || (t.building === "mosque" ? "Mosque" : "Prayer room"), lat, lon, d: distKm(p, { lat, lon }) };
+      }).sort((a, b) => a.d - b.d).slice(0, 5);
+      mosqueCache.set(p.id, list);
+      if ($("#detail").dataset.id === p.id) renderMosques(p, list);
+    } catch (e) {
+      box.innerHTML = `<p class="hint">Couldn't look that up right now.</p><button type="button" class="btn btn--ghost btn--small" data-mosques="${esc(p.id)}">Try again</button>`;
+    }
+  }
+  function renderMosques(p, list) {
+    $("#mosques").innerHTML = list.length
+      ? `<ul class="mosques">${list.map((m) => `<li><a href="https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lon}" target="_blank" rel="noopener">${esc(m.name)}</a><span class="num">${fmtKm(m.d)}</span></li>`).join("")}</ul>`
+      : '<p class="hint">None mapped within 1.5 km.</p>';
+  }
+  function markHot(id) {
+    if (S.hot) hotPin(S.hot, false);
+    S.hot = id; hotPin(id, true);
+  }
+
+  /* ---------------- Filters sheet ---------------- */
+  function renderFilterSheet() {
+    const cc = cuisineCounts();
+    const tc = {};
+    S.raw.forEach((p) => { if (passBase(p, { ignoreType: true })) tc[p.type] = (tc[p.type] || 0) + 1; });
+    $("#filterGroups").innerHTML = `
+      <section class="fgroup"><h3>Halal status</h3><div class="chips">
+        ${Object.keys(LEVELS).map((k) => `<button type="button" class="chip" data-level="${k}" aria-pressed="${S.level === k}">${LEVEL_LABEL[k]}</button>`).join("")}
+      </div><p class="note">Fully halal means the whole menu is halal. Halal options means some dishes are. Unconfirmed places only say halal in their name.</p>
+      <div class="chips chips--gap"><button type="button" class="chip" data-f="certified" aria-pressed="${S.certified}">Has a halal certificate on the map</button>
+      <button type="button" class="chip" data-f="noalc" aria-pressed="${S.noalc}">Hide places that serve alcohol</button></div></section>
+      <section class="fgroup"><h3>Type of place</h3><div class="chips">
+        ${TYPES.map((t) => `<button type="button" class="chip" data-ftype="${t.id}" aria-pressed="${S.type === t.id}">${esc(t.label)}${t.id !== "all" && tc[t.id] ? ` <span class="num">${tc[t.id]}</span>` : ""}</button>`).join("")}
+      </div></section>
+      <section class="fgroup"><h3>Cuisine</h3><div class="chips">
+        ${cc.length ? cc.map(([c, n]) => `<button type="button" class="chip" data-fcuisine="${esc(c)}" aria-pressed="${S.cuisines.has(c)}">${esc(cuisineLabel(c))} <span class="num">${n}</span></button>`).join("") : '<p class="note">No cuisines are listed for places here.</p>'}
+      </div></section>
+      <section class="fgroup"><h3>Good to have</h3><div class="chips">
+        ${sameClock(S.center) ? `<button type="button" class="chip" data-f="open" aria-pressed="${S.open}">Open now</button>` : ""}
+        ${FEATURES.map((f) => `<button type="button" class="chip" data-feat="${f.id}" aria-pressed="${S.features.has(f.id)}">${esc(f.label)}</button>`).join("")}
+      </div>${sameClock(S.center) ? "" : '<p class="note">Open now appears when you are in the same time zone as this place.</p>'}</section>`;
+    $("#applyFilters").textContent = `Show ${S.raw.filter((p) => passBase(p)).length} places`;
+  }
+
+  /* ---------------- Toast ---------------- */
+  let toastT;
+  function toast(msg) {
+    const t = $("#toast"); t.textContent = msg; t.classList.add("is-on");
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("is-on"), 3200);
+  }
+
+  /* ---------------- Events ---------------- */
+  function toggleSave(id) {
+    const p = findPlace(id); if (!p) return;
+    const m = store.get(id) || {};
+    store.put(p, { saved: !m.saved, savedAt: Date.now() });
+    toast(!m.saved ? "Added to Want to go" : "Removed from Want to go");
+    refreshAfterPersonal(id);
+  }
+  function toggleVisit(id) {
+    const p = findPlace(id); if (!p) return;
+    const m = store.get(id) || {};
+    store.put(p, { visited: !m.visited, visitedAt: Date.now() });
+    toast(!m.visited ? "Added to Been there" : "Removed from Been there");
+    refreshAfterPersonal(id);
+  }
+  function refreshAfterPersonal(id) {
+    if ($("#detail").open && $("#detail").dataset.id === id) {
+      const y = $("#detail").scrollTop; openDetail(id); $("#detail").scrollTop = y;
+    }
+    if (S.view === "explore") {
+      $$(`[data-save="${CSS.escape(id)}"]`, $("#results")).forEach((b) => {
+        const on = !!(store.get(id) || {}).saved;
+        b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", (on ? "Remove from Want to go" : "Add to Want to go") + ": " + (findPlace(id) || {}).name);
+      });
+    } else if (S.view === "saved" || S.view === "visited") renderLists();
+  }
+  function changed() { S.shown = 40; writeHash(true); renderExplore(true); }
+
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("button, a");
+    if (!t) return;
+    const d = t.dataset;
+    if (d.go) { e.preventDefault(); $("#detail").open && $("#detail").close(); go(d.go); window.scrollTo(0, 0); return; }
+    if (d.city != null) { searchAt(CFG.cities[+d.city]); return; }
+    if (d.recent != null) { const r = LS.get("recent", [])[+d.recent]; if (r) searchAt(r); return; }
+    if (d.open) { e.preventDefault(); openDetail(d.open); return; }
+    if (d.save) { toggleSave(d.save); return; }
+    if (d.visit) { toggleVisit(d.visit); return; }
+    if (d.mosques) { const p = findPlace(d.mosques); if (p) loadMosques(p); return; }
+    if (d.close != null && t.closest("#detail")) { $("#detail").close(); return; }
+    if (d.rate || d.verdict) {
+      const id = $("#detail").dataset.id, p = findPlace(id), m = store.get(id) || {};
+      if (d.rate) store.put(p, { rating: m.rating === +d.rate ? 0 : +d.rate });
+      else store.put(p, { verdict: m.verdict === d.verdict ? "" : d.verdict });
+      $("#mineBox").innerHTML = mineHTML(p, store.get(id) || {});
+      bindNote();
+      return;
+    }
+    if (d.type) { S.type = d.type; changed(); return; }
+    if (d.chip === "level") { S.level = S.level === "strict" ? "options" : "strict"; changed(); return; }
+    if (d.chip === "open") { S.open = !S.open; changed(); return; }
+    if (d.chip === "noalc") { S.noalc = !S.noalc; changed(); return; }
+    if (d.cuisine) { S.cuisines.has(d.cuisine) ? S.cuisines.delete(d.cuisine) : S.cuisines.add(d.cuisine); changed(); return; }
+    if (d.act === "more") { S.shown += 40; renderExplore(); return; }
+    if (d.act === "clear") { clearFilters(); changed(); return; }
+    if (d.act === "options") { S.level = "options"; changed(); return; }
+    if (d.act === "wider") { S.radius = S.radius < 5 ? 5 : 10; writeHash(); readHash(); return; }
+    // Filter sheet
+    if (t.closest("#filterGroups")) {
+      if (d.level) S.level = d.level;
+      if (d.ftype) S.type = d.ftype;
+      if (d.fcuisine) S.cuisines.has(d.fcuisine) ? S.cuisines.delete(d.fcuisine) : S.cuisines.add(d.fcuisine);
+      if (d.feat) S.features.has(d.feat) ? S.features.delete(d.feat) : S.features.add(d.feat);
+      if (d.f === "certified") S.certified = !S.certified;
+      if (d.f === "noalc") S.noalc = !S.noalc;
+      if (d.f === "open") S.open = !S.open;
+      const y = $("#filters").scrollTop; renderFilterSheet(); $("#filters").scrollTop = y;
+    }
+  });
+  function clearFilters() {
+    S.level = "strict"; S.type = "all"; S.cuisines.clear(); S.features.clear(); S.open = S.noalc = S.certified = false;
+  }
+
+  $("#map").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-open]");
+    if (a) { e.preventDefault(); openDetail(a.dataset.open); }
+  });
+  $("#results").addEventListener("pointerover", (e) => { const r = e.target.closest(".row"); if (r) markHot(r.dataset.id); });
+  $("#results").addEventListener("focusin", (e) => { const r = e.target.closest(".row"); if (r) markHot(r.dataset.id); });
+  $("#results").addEventListener("click", (e) => { if (e.target.id === "retry") load(); });
+
+  $("#sort").addEventListener("change", (e) => { S.sort = e.target.value; changed(); });
+  $("#radius").addEventListener("change", (e) => { S.radius = +e.target.value; writeHash(); readHash(); });
+  $("#nearMe").addEventListener("click", nearMe);
+  $("#nearMeHome").addEventListener("click", nearMe);
+  $("#focusSearch").addEventListener("click", () => $("#q").focus());
+  $("#searchArea").addEventListener("click", () => {
+    const c = map.getCenter(), b = map.getBounds();
+    const km = Math.min(10, Math.max(1, Math.round(distKm({ lat: c.lat, lon: c.lng }, { lat: b.getNorth(), lon: c.lng }))));
+    S.center = { lat: c.lat, lon: c.lng }; S.label = "this area"; S.sub = "";
+    S.radius = [1, 2, 3, 5, 10].reduce((best, r) => (Math.abs(r - km) < Math.abs(best - km) ? r : best), 3);
+    lastFit = ""; writeHash(); readHash();
+  });
+  $("#viewToggle").addEventListener("click", () => {
+    const on = document.body.classList.toggle("show-map");
+    $("#viewToggle").textContent = on ? "List" : "Map";
+    $("#viewToggle").setAttribute("aria-pressed", on);
+    if (on && map) setTimeout(() => { map.invalidateSize(); lastFit = ""; renderMap(true); }, 0);
+  });
+
+  $("#chips").addEventListener("click", (e) => { if (e.target.closest("#openFilters")) { renderFilterSheet(); $("#filters").showModal(); } });
+  $("#clearFilters").addEventListener("click", () => { clearFilters(); renderFilterSheet(); });
+  $("#filters").addEventListener("close", () => { if (S.view === "explore") changed(); });
+  [$("#filters"), $("#detail")].forEach((dlg) => dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }));
+  $("#detail").addEventListener("close", () => { if (S.hot) { hotPin(S.hot, false); S.hot = null; } });
+
+  function bindNote() {
+    const box = $("#noteBox"); if (!box) return;
+    const id = $("#detail").dataset.id;
+    box.addEventListener("input", debounce(() => { const p = findPlace(id); if (p) store.put(p, { note: box.value.trim() }); }, 600));
+  }
+  new MutationObserver(bindNote).observe($("#detailBody"), { childList: true });
+
+  /* Search with suggestions */
+  const q = $("#q"), sug = $("#suggest");
+  let options = [], active = -1;
+  function closeSuggest() { sug.hidden = true; q.setAttribute("aria-expanded", "false"); active = -1; }
+  function paintSuggest() {
+    sug.innerHTML = options.map((o, i) => `<li role="option" id="opt${i}" data-i="${i}" aria-selected="${i === active}"><b>${esc(o.name)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ""}</li>`).join("");
+    sug.hidden = !options.length; q.setAttribute("aria-expanded", String(!!options.length));
+    if (active >= 0) q.setAttribute("aria-activedescendant", "opt" + active); else q.removeAttribute("aria-activedescendant");
+  }
+  const suggestCache = new Map();
+  const fetchSuggest = debounce(async (text) => {
+    if (text.length < 3) { options = []; paintSuggest(); return; }
+    try {
+      const r = suggestCache.get(text) || await photon(text);
+      suggestCache.set(text, r);
+      if (q.value.trim() === text) { options = r; active = -1; paintSuggest(); }
+    } catch (e) { options = []; paintSuggest(); }
+  }, 300);
+  q.addEventListener("input", () => fetchSuggest(q.value.trim()));
+  q.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" && options.length) { e.preventDefault(); active = (active + 1) % options.length; paintSuggest(); }
+    else if (e.key === "ArrowUp" && options.length) { e.preventDefault(); active = (active - 1 + options.length) % options.length; paintSuggest(); }
+    else if (e.key === "Escape") closeSuggest();
+  });
+  sug.addEventListener("mousedown", (e) => e.preventDefault());
+  sug.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) pick(options[+li.dataset.i]); });
+  q.addEventListener("blur", () => setTimeout(closeSuggest, 150));
+  $("#searchForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (active >= 0 && options[active]) return pick(options[active]);
+    const text = q.value.trim(); if (!text) return;
+    try {
+      const r = options.length ? options : await photon(text);
+      if (r.length) pick(r[0]); else toast("Couldn't find that place. Try a city name.");
+    } catch (err) { toast("Search isn't reachable right now. Try again."); }
+  });
+  function pick(o) { if (!o) return; q.value = ""; q.blur(); closeSuggest(); searchAt(o); }
+
+  /* ---------------- Start ---------------- */
+  renderHome();
+  renderCounts();
+  if (document.readyState === "complete") startSync(); else window.addEventListener("load", startSync);
+  readHash();
+})();
