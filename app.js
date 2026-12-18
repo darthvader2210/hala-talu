@@ -596,7 +596,7 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
     TRIP.forEach((t, i) => { if (!byCountry.has(t.country)) byCountry.set(t.country, []); byCountry.get(t.country).push([t, i]); });
     $("#tripBlock").hidden = !TRIP.length;
     $("#trip").innerHTML = [...byCountry.entries()].map(([country, ts]) => `<div class="country"><h3>${esc(country)}</h3><ul class="tripgrid">${ts.map(([t, i]) =>
-      `<li><button type="button" class="tripcard" data-trip="${i}"><b>${esc(t.name)}</b><span><span class="num">${t.count}</span> halal ${t.count === 1 ? "place" : "places"}</span></button></li>`).join("")}</ul></div>`).join("");
+      `<li><button type="button" class="tripcard" data-trip="${i}"><b>${esc(t.name)}</b><span>${t.count ? `<span class="num">${t.count}</span> ${t.count === 1 ? "place" : "places"} saved` : "None mapped yet"}</span></button></li>`).join("")}</ul></div>`).join("");
     $("#cities").innerHTML = (CFG.cities || []).filter((c) => !TRIP.some((t) => distKm(t, c) < 30)).map((c, i) => `<li><button type="button" data-city="${(CFG.cities || []).indexOf(c)}">${esc(c.name)}</button></li>`).join("");
     const rec = LS.get("recent", []);
     $("#recentBlock").hidden = !rec.length;
