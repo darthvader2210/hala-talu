@@ -9,12 +9,18 @@ Edit **`config.js`** only:
 - `siteName`: the name in the top bar and browser tab
 - `herName`: shown in the greeting (`greeting` uses `{name}`)
 - `tagline`: the line under the greeting
-- `defaultHalalLevel`: `"strict"` (fully halal only), `"options"` or `"all"`
+- `defaultHalalLevel`: `"options"` (default), `"strict"` (fully halal only) or `"all"`
 - `defaultRadiusKm`: 1, 2, 3, 5 or 10
 - `cities`: the cities on the home screen (name, country, lat, lon)
 - `sync`: Firebase settings for syncing lists between devices (same project as Leak Hunt). Set `enabled: false` to keep lists in the browser only.
 
-Commit the change and GitHub Pages republishes in about a minute. GitHub caches files for 10 minutes, so after editing `config.js`, `app.js` or `app.css`, bump the `?v=3` number on its link in `index.html` (for example to `?v=4`) and the change shows at once.
+Commit the change and GitHub Pages republishes in about a minute. GitHub caches files for 10 minutes, so after editing `config.js`, `app.js` or `app.css`, bump the `?v=4` number on its link in `index.html` (for example to `?v=4`) and the change shows at once.
+
+## Trip cities (saved into the site)
+
+`trip-cities.json` lists the cities saved for the trip (Hanoi, Ha Long, Ho Chi Minh City, Da Nang, Hoi An, Kuala Lumpur, Penang). A GitHub Action (`.github/workflows/refresh-cities.yml`) fetches their halal places every Monday and saves them to `data/`. These load instantly and keep working when the public map servers are down. To add a city, add a line to `trip-cities.json` and commit; the Action runs on its own. To refresh by hand: Actions tab, Refresh trip cities, Run workflow.
+
+In Malaysia (`localHalal: true`) the site also shows untagged local Malay and Muslim-style places as **Local, likely halal**, and leaves out any tagged as serving alcohol or with pork in the name or cuisine.
 
 ## Where the data comes from
 

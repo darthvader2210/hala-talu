@@ -19,7 +19,14 @@
     dir: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 21l9-5 9 5z"/></svg>',
     photo: '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><circle cx="12" cy="12" r="3.5"/></svg>',
     close: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-    star: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>'
+    star: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
+    filter: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
+    restaurant: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1-3 4-3 8h3"/></svg>',
+    quick: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11a8 6 0 0 1 16 0z"/><path d="M3 14h18M5 17h14a0 0 0 0 1 0 0 3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/></svg>',
+    cafe: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/></svg>',
+    sweets: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h16v-7H4z"/><path d="M4 16c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5M12 13V9M12 6.5V6"/></svg>',
+    court: '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
+    shop: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>'
   };
 
   /* ---------------- Labels ---------------- */
@@ -62,16 +69,25 @@
   const HALAL = {
     only: { badge: "Fully halal", title: "Fully halal", text: "Mapped as serving only halal food." },
     yes: { badge: "Halal options", title: "Has halal options", text: "Mapped as offering halal food, but not everything on the menu may be halal. Ask before you order." },
+    local: { badge: "Local, likely halal", title: "Local, likely halal", text: "Not tagged halal on the map, but it is a local Malay or Muslim-style place in a Muslim-majority area. Look for the JAKIM halal logo at the door, or ask the staff." },
     name: { badge: "Says halal", title: "Says halal in its name", text: "The name mentions halal, but nobody has confirmed it on the map yet. Check with the staff." }
   };
-  const LEVELS = { strict: ["only"], options: ["only", "yes"], all: ["only", "yes", "name"] };
-  const LEVEL_LABEL = { strict: "Fully halal only", options: "Fully halal + halal options", all: "Everything, including unconfirmed" };
+  const LEVELS = { strict: ["only"], options: ["only", "yes", "local"], all: ["only", "yes", "local", "name"] };
+  const LEVEL_LABEL = { strict: "Fully halal only", options: "Halal and halal options", all: "Everything, including unconfirmed" };
+  const DEFAULT_LEVEL = LEVELS[CFG.defaultHalalLevel] ? CFG.defaultHalalLevel : "options";
+
+  /* Regions where untagged local places are likely halal (Malaysia, Brunei), and where halal places are sparse (Vietnam). */
+  const inLocalHalal = (lat, lon) => ((lat > 1.15 && lat < 6.9 && lon > 99.5 && lon < 104.7) && !(lat < 1.48 && lon > 103.6 && lon < 104.1)) || (lat > 0.8 && lat < 7.5 && lon > 109.5 && lon < 119.4);
+  const inSparse = (lat, lon) => lat > 8.3 && lat < 23.5 && lon > 102.1 && lon < 109.6;
+  const LOCAL_CUISINE = /\b(malay|malaysian|indonesian|mamak|nasi|arab|middle_eastern|turkish|pakistani|yemeni|lebanese|persian|afghan|bangladeshi|halal)\b/i;
+  const LOCAL_NAME = /\b(nasi|mamak|warung|kandar|roti canai|satay|sate|briyani|biryani|ayam penyet|kedai makan|muslim|melayu|mee rebus|laksa)\b/i;
+  const NOT_HALAL = /\b(pork|babi|bak kut teh|char siu|siu yuk|beer|bar|pub|wine|brewery|lard)\b/i;
 
   /* ---------------- State ---------------- */
   const S = {
     view: "home",
     center: null, label: "", sub: "", radius: Number(CFG.defaultRadiusKm) || 3,
-    level: LEVELS[CFG.defaultHalalLevel] ? CFG.defaultHalalLevel : "strict",
+    level: DEFAULT_LEVEL,
     type: "all", cuisines: new Set(), open: false, noalc: false, certified: false, features: new Set(), sort: "distance",
     raw: [], places: [], shown: 40, loading: false, error: null, fromGeo: false,
     hot: null
@@ -150,14 +166,18 @@
   }
 
   /* ---------------- Normalise OSM ---------------- */
-  function halalOf(t) {
+  function halalOf(t, lat, lon) {
     const v = (t["diet:halal"] || t.halal || "").toLowerCase();
     if (v === "no") return null;
     if (v === "only") return "only";
     if (v === "yes" || v === "limited") return "yes";
     if (t.butcher === "halal") return "only";
     const nm = (t.name || "") + " " + (t["name:en"] || "");
+    const cu = (t.cuisine || "").replace(/;/g, " ");
+    const alc = (t["drink:alcohol"] || t.alcohol || "").toLowerCase();
     if (/halal|حلال|helal/i.test(nm)) return "name";
+    if (inLocalHalal(lat, lon) && t.amenity && !NOT_HALAL.test(nm + " " + cu) && !/chinese|pork/i.test(cu) && alc !== "yes" && alc !== "served"
+        && (LOCAL_CUISINE.test(cu) || LOCAL_NAME.test(nm))) return "local";
     return null;
   }
   function typeOf(t) {
@@ -175,8 +195,9 @@
     const t = el.tags || {};
     const lat = el.lat != null ? el.lat : el.center && el.center.lat;
     const lon = el.lon != null ? el.lon : el.center && el.center.lon;
-    const halal = halalOf(t);
-    if (lat == null || !halal) return null;
+    if (lat == null) return null;
+    const halal = halalOf(t, lat, lon);
+    if (!halal) return null;
     const name = t["name:en"] || t.name || t.brand || "";
     if (!name) return null;
     const cuisines = (t.cuisine || "").toLowerCase().split(/\s*[;,]\s*/).filter(Boolean);
@@ -215,8 +236,10 @@ nwr${food}["diet:halal"~"^(only|yes|limited)$"]${a};
 nwr${food}["halal"~"^(only|yes)$"]${a};
 nwr${shops}["diet:halal"~"^(only|yes)$"]${a};
 nwr["shop"="butcher"]["butcher"="halal"]${a};
-nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|حلال",i]${a};
-);out center meta 700;`;
+nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|حلال",i]${a};${inLocalHalal(c.lat, c.lon) ? `
+nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["cuisine"~"malay|malaysian|indonesian|mamak|nasi|arab|middle_eastern|turkish|pakistani|yemeni|lebanese|persian|afghan|bangladeshi|halal",i]${a};
+nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|warung|kandar|roti canai|satay|sate|briyani|biryani|ayam penyet|kedai makan|muslim|melayu|mee rebus|laksa",i]${a};` : ""}
+);out center meta 900;`;
   }
   async function overpass(query, signal) {
     let lastErr = "network";
@@ -258,6 +281,34 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     LS.set("cache", all);
   }
 
+  /* Trip cities saved in the repo (data/cities.json, refreshed weekly by a GitHub Action) */
+  let TRIP = [];
+  const tripCache = new Map();
+  async function loadTripIndex() {
+    try {
+      const res = await fetch("data/cities.json?d=" + new Date().toISOString().slice(0, 13));
+      if (!res.ok) return;
+      const j = await res.json();
+      TRIP = (j.cities || []).filter((c) => c.count != null);
+      renderHome();
+    } catch (e) { /* no trip data yet */ }
+  }
+  function tripFor(c, km) {
+    return TRIP.find((t) => distKm(c, t) + km <= t.radiusKm + 0.6) || null;
+  }
+  async function tripData(t) {
+    if (tripCache.has(t.slug)) return tripCache.get(t.slug);
+    try {
+      const res = await fetch("data/" + t.slug + ".json?u=" + encodeURIComponent(t.updated));
+      if (!res.ok) return null;
+      const j = await res.json();
+      const seen = new Set();
+      const d = (j.elements || []).map(norm).filter((p) => p && !seen.has(p.id) && seen.add(p.id));
+      tripCache.set(t.slug, d);
+      return d;
+    } catch (e) { return null; }
+  }
+
   let inflight = null;
   async function load() {
     if (!S.center) return;
@@ -266,8 +317,11 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     S.loading = true; S.error = null; S.shown = 40;
     renderExplore();
     const key = cacheKey(S.center, S.radius);
+    const trip = tripFor(S.center, S.radius);
+    S.source = trip ? "trip" : "live"; S.sourceDate = trip ? trip.updated : "";
     try {
-      let data = readCache(key);
+      let data = trip ? await tripData(trip) : readCache(key);
+      if (trip && data) data = data.filter((p) => distKm(S.center, p) <= S.radius + 0.05);
       if (!data) {
         const json = await overpass(buildQuery(S.center, S.radius), ctl.signal);
         const seen = new Set();
@@ -312,7 +366,7 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     S.places = list;
   }
   function activeFilterCount() {
-    return S.cuisines.size + S.features.size + (S.open ? 1 : 0) + (S.noalc ? 1 : 0) + (S.certified ? 1 : 0) + (S.type !== "all" ? 1 : 0) + (S.level !== "strict" ? 1 : 0);
+    return S.cuisines.size + S.features.size + (S.open ? 1 : 0) + (S.noalc ? 1 : 0) + (S.certified ? 1 : 0) + (S.level !== DEFAULT_LEVEL ? 1 : 0);
   }
 
   /* ---------------- Personal store + Firebase sync ---------------- */
@@ -393,7 +447,7 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     if (S.view === "explore" && S.center) {
       const q = new URLSearchParams({ lat: S.center.lat.toFixed(5), lon: S.center.lon.toFixed(5), r: S.radius, label: S.label });
       if (S.sub) q.set("sub", S.sub);
-      if (S.level !== "strict") q.set("halal", S.level);
+      if (S.level !== DEFAULT_LEVEL) q.set("halal", S.level);
       if (S.type !== "all") q.set("type", S.type);
       if (S.cuisines.size) q.set("cuisine", [...S.cuisines].join(","));
       if (S.features.size) q.set("has", [...S.features].join(","));
@@ -418,7 +472,7 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
       const prev = S.center;
       S.center = { lat, lon }; S.label = q.get("label") || "Here"; S.sub = q.get("sub") || "";
       const r = +q.get("r"); S.radius = [1, 2, 3, 5, 10].includes(r) ? r : S.radius;
-      S.level = LEVELS[q.get("halal")] ? q.get("halal") : "strict";
+      S.level = LEVELS[q.get("halal")] ? q.get("halal") : DEFAULT_LEVEL;
       S.type = TYPES.some((t) => t.id === q.get("type")) ? q.get("type") : "all";
       S.cuisines = new Set((q.get("cuisine") || "").split(",").filter(Boolean));
       S.features = new Set((q.get("has") || "").split(",").filter(Boolean));
@@ -440,17 +494,31 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     $("#explore").hidden = view !== "explore";
     $("#lists").hidden = !(view === "saved" || view === "visited");
     document.body.classList.toggle("is-explore", view === "explore");
-    $("#tabExplore").setAttribute("aria-current", view === "home" || view === "explore" ? "page" : "false");
-    $("#tabSaved").setAttribute("aria-current", view === "saved" ? "page" : "false");
-    $("#tabVisited").setAttribute("aria-current", view === "visited" ? "page" : "false");
+    if (view !== "explore") document.body.classList.remove("show-map");
+    if (view === "home") renderHome();
+    markTabs();
     if (view === "explore") { ensureMap(); setTimeout(() => map && map.invalidateSize(), 0); }
-    else document.body.classList.remove("show-map");
+  }
+  function markTabs() {
+    const mapOn = document.body.classList.contains("show-map");
+    const cur = S.view === "saved" ? "saved" : S.view === "visited" ? "visited" : mapOn ? "map" : "explore";
+    $$("[data-tab]").forEach((el) => {
+      const t = el.dataset.tab;
+      const on = t === cur || (t === "explore" && cur === "map" && el.classList.contains("toptab"));
+      if (on) el.setAttribute("aria-current", "page"); else el.removeAttribute("aria-current");
+    });
+  }
+  function setMap(on) {
+    document.body.classList.toggle("show-map", on);
+    markTabs();
+    if (on && map) setTimeout(() => { map.invalidateSize(); lastFit = ""; renderMap(true); }, 0);
   }
 
   function searchAt(place, opts = {}) {
     S.center = { lat: place.lat, lon: place.lon };
     S.label = place.name; S.sub = place.sub || "";
     if (place.km) S.radius = place.km;
+    if (inSparse(place.lat, place.lon)) S.radius = 10;
     S.raw = []; S.fromGeo = !!opts.geo;
     addRecent(place);
     go("explore");
@@ -524,42 +592,48 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     $("#tagline").textContent = CFG.tagline || "";
     document.title = CFG.siteName || "Hala Talu";
     $("#wordmark").textContent = CFG.siteName || "Hala Talu";
-    $("#cities").innerHTML = (CFG.cities || []).map((c, i) => `<li><button type="button" data-city="${i}"><span class="city">${esc(c.name)}</span><span class="country">${esc(c.country)}</span></button></li>`).join("");
+    const byCountry = new Map();
+    TRIP.forEach((t, i) => { if (!byCountry.has(t.country)) byCountry.set(t.country, []); byCountry.get(t.country).push([t, i]); });
+    $("#tripBlock").hidden = !TRIP.length;
+    $("#trip").innerHTML = [...byCountry.entries()].map(([country, ts]) => `<div class="country"><h3>${esc(country)}</h3><ul class="tripgrid">${ts.map(([t, i]) =>
+      `<li><button type="button" class="tripcard" data-trip="${i}"><b>${esc(t.name)}</b><span><span class="num">${t.count}</span> halal ${t.count === 1 ? "place" : "places"}</span></button></li>`).join("")}</ul></div>`).join("");
+    $("#cities").innerHTML = (CFG.cities || []).filter((c) => !TRIP.some((t) => distKm(t, c) < 30)).map((c, i) => `<li><button type="button" data-city="${(CFG.cities || []).indexOf(c)}">${esc(c.name)}</button></li>`).join("");
     const rec = LS.get("recent", []);
-    $("#recentHead").hidden = $("#recent").hidden = !rec.length;
-    $("#recent").innerHTML = rec.map((c, i) => `<li><button type="button" data-recent="${i}"><b>${esc(c.name)}</b><span>${esc(c.sub)}</span></button></li>`).join("");
+    $("#recentBlock").hidden = !rec.length;
+    $("#recent").innerHTML = rec.map((c, i) => `<li><button type="button" data-recent="${i}">${esc(c.name)}${c.sub ? `<span>${esc(c.sub.split(",").pop().trim())}</span>` : ""}</button></li>`).join("");
   }
   function renderCounts() {
     const s = store.list("saved").length, v = store.list("visited").length;
-    $("#savedCount").textContent = s || "";
-    $("#visitedCount").textContent = v || "";
+    $$("[data-count='saved']").forEach((el) => { el.textContent = s || ""; });
+    $$("[data-count='visited']").forEach((el) => { el.textContent = v || ""; });
   }
 
   function badge(p) { return `<span class="badge badge--${p.halal}">${esc(HALAL[p.halal].badge)}</span>`; }
   function metaLine(p, withOpen) {
     const parts = [];
-    parts.push(`<span>${esc(TYPE_NAME[p.type])}</span>`);
-    if (p.cuisines.length) parts.push(`<span>${esc(p.cuisines.slice(0, 3).map(cuisineLabel).join(", "))}</span>`);
+    parts.push(`<span>${esc(p.cuisines.length ? p.cuisines.slice(0, 2).map(cuisineLabel).join(", ") : TYPE_NAME[p.type])}</span>`);
     if (withOpen) {
       const o = openNow(p);
       if (o === true) parts.push('<span class="open">Open now</span>');
       else if (o === false) parts.push('<span class="closed">Closed now</span>');
     }
-    if (p.alcohol === "no") parts.push("<span>No alcohol</span>");
     if (p.cert) parts.push("<span>Certified</span>");
     return parts.join("");
   }
   function rowHTML(p, opts = {}) {
     const mine = store.get(p.id);
     const saved = mine && mine.saved;
-    return `<li class="row" data-id="${esc(p.id)}">
-      <button type="button" class="row__name" data-open="${esc(p.id)}">${esc(p.name)}</button>
-      <div class="row__side">
-        <button type="button" class="iconbtn" data-save="${esc(p.id)}" aria-pressed="${saved ? "true" : "false"}" aria-label="${saved ? "Remove from Want to go" : "Add to Want to go"}: ${esc(p.name)}">${I.heart}</button>
-        ${opts.dist !== false && p.dist != null ? `<span class="row__dist">${fmtKm(p.dist)}</span>` : ""}
+    return `<li class="card" data-id="${esc(p.id)}">
+      <div class="thumb thumb--${p.halal}">${I[p.type] || I.restaurant}</div>
+      <div class="card__body">
+        <button type="button" class="card__name" data-open="${esc(p.id)}">${esc(p.name)}</button>
+        <div class="card__meta">${badge(p)}${metaLine(p, opts.open !== false)}</div>
       </div>
-      <div class="row__meta">${badge(p)}${metaLine(p, opts.open !== false)}</div>
-      ${opts.note ? `<p class="row__note">${opts.note}</p>` : ""}
+      <div class="card__side">
+        <button type="button" class="iconbtn" data-save="${esc(p.id)}" aria-pressed="${saved ? "true" : "false"}" aria-label="${saved ? "Remove from Want to go" : "Add to Want to go"}: ${esc(p.name)}">${I.heart}</button>
+        ${opts.dist !== false && p.dist != null ? `<span class="card__dist">${fmtKm(p.dist)}</span>` : ""}
+      </div>
+      ${opts.note ? `<p class="card__note">${opts.note}</p>` : ""}
     </li>`;
   }
 
@@ -576,10 +650,9 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }
   function renderChips() {
-    const extra = S.level === "strict" ? S.raw.filter((p) => p.halal === "yes" && passBase(p, { level: "options" })).length : 0;
     const nf = activeFilterCount();
-    const chips = [`<button type="button" class="chip chip--filters" id="openFilters"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>All filters${nf ? ` <span class="num">(${nf})</span>` : ""}</button>`];
-    chips.push(`<button type="button" class="chip" data-chip="level" aria-pressed="${S.level !== "strict"}">Halal options too${extra ? ` <span class="num">+${extra}</span>` : ""}</button>`);
+    const chips = [`<button type="button" class="chip chip--filters" id="openFilters">${I.filter}Filters${nf ? ` <span class="num">${nf}</span>` : ""}</button>`];
+    chips.push(`<button type="button" class="chip" data-chip="level" aria-pressed="${S.level === "strict"}">Fully halal only</button>`);
     if (sameClock(S.center)) chips.push(`<button type="button" class="chip" data-chip="open" aria-pressed="${S.open}">Open now</button>`);
     chips.push(`<button type="button" class="chip" data-chip="noalc" aria-pressed="${S.noalc}">No alcohol</button>`);
     const top = cuisineCounts().slice(0, 5).map(([c]) => c);
@@ -596,7 +669,7 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     res.setAttribute("aria-busy", S.loading ? "true" : "false");
     if (S.loading) {
       $("#placeSub").textContent = `Looking within ${S.radius} km${S.sub ? " of " + S.label + ", " + S.sub : ""}…`;
-      res.innerHTML = `<ul class="skel" aria-hidden="true">${"<li><span></span><span></span></li>".repeat(6)}</ul><p class="visually-hidden">Loading places</p>`;
+      res.innerHTML = `<ul class="skel" aria-hidden="true">${"<li><i></i><div><span></span><span></span></div></li>".repeat(5)}</ul><p class="visually-hidden">Loading places</p>`;
       $("#types").innerHTML = ""; $("#chips").innerHTML = "";
       return;
     }
@@ -605,7 +678,7 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
       const busy = S.error === "busy";
       res.innerHTML = `<div class="state"><h2>${busy ? "The map service is busy" : "Couldn't load places"}</h2>
         <p>${busy ? "Too many people are searching right now. Wait half a minute, then try again." : "Check your connection, then try again."}</p>
-        <button type="button" class="btn btn--secondary" id="retry">Try again</button></div>`;
+        <button type="button" class="btn btn--primary" id="retry">Try again</button></div>`;
       $("#types").innerHTML = ""; $("#chips").innerHTML = "";
       renderMap(false);
       return;
@@ -616,18 +689,19 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     $("#placeSub").textContent = `${n} ${n === 1 ? "place" : "places"} within ${S.radius} km${S.sub ? ", " + S.sub : ""}`;
     if (!n) {
       const wider = S.radius < 10;
-      const looser = S.level === "strict" && S.raw.some((p) => p.halal === "yes");
-      const filtered = activeFilterCount() > (S.level !== "strict" ? 1 : 0);
+      const looser = S.level === "strict" && S.raw.some((p) => p.halal !== "only");
+      const filtered = activeFilterCount() > (S.level !== DEFAULT_LEVEL ? 1 : 0);
       res.innerHTML = `<div class="state"><h2>No ${S.level === "strict" ? "fully halal " : "halal "}places here yet</h2>
         <p>${filtered ? "Your filters hide everything nearby." : looser ? "There are places with halal options nearby." : "Nobody has mapped one in this area yet."}</p>
-        ${filtered ? '<button type="button" class="btn btn--secondary" data-act="clear">Clear filters</button>'
-          : looser ? '<button type="button" class="btn btn--secondary" data-act="options">Show halal options</button>'
-          : wider ? '<button type="button" class="btn btn--secondary" data-act="wider">Search a wider area</button>' : ""}</div>`;
+        ${filtered ? '<button type="button" class="btn btn--primary" data-act="clear">Clear filters</button>'
+          : looser ? '<button type="button" class="btn btn--primary" data-act="options">Show halal options</button>'
+          : wider ? '<button type="button" class="btn btn--primary" data-act="wider">Search a wider area</button>' : ""}</div>`;
       renderMap(fit);
       return;
     }
     res.innerHTML = `<ul class="list">${S.places.slice(0, S.shown).map((p) => rowHTML(p)).join("")}</ul>
-      ${n > S.shown ? `<div class="more"><button type="button" class="btn btn--ghost" data-act="more">Show ${Math.min(40, n - S.shown)} more</button></div>` : ""}`;
+      ${n > S.shown ? `<div class="more"><button type="button" class="btn btn--ghost" data-act="more">Show ${Math.min(40, n - S.shown)} more</button></div>` : ""}
+      <p class="source">${S.source === "trip" ? "Saved for your trip" + (S.sourceDate ? ", updated " + esc(new Date(S.sourceDate).toLocaleDateString(undefined, { day: "numeric", month: "short" })) : "") : "Live from OpenStreetMap"}</p>`;
     renderMap(fit);
   }
 
@@ -637,7 +711,7 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     const items = store.list(kind).sort((a, b) => (b.updated || 0) - (a.updated || 0));
     $("#listSub").textContent = items.length ? `${items.length} ${items.length === 1 ? "place" : "places"}` : "";
     if (!items.length) {
-      $("#listBody").innerHTML = `<div class="state"><h2>Nothing here yet</h2><p>${kind === "visited" ? "Open a place and tap Been there after you eat, then rate it and leave a note." : "Tap the heart on any place to keep it for your trip."}</p><button type="button" class="btn btn--secondary" data-go="home">Find places</button></div>`;
+      $("#listBody").innerHTML = `<div class="state"><h2>Nothing here yet</h2><p>${kind === "visited" ? "Open a place and tap Been there after you eat, then rate it and leave a note." : "Tap the heart on any place to keep it for your trip."}</p><button type="button" class="btn btn--primary" data-go="home">Find places</button></div>`;
       return;
     }
     const groups = new Map();
@@ -696,17 +770,17 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
         </div>
         <button type="button" class="iconbtn" data-close aria-label="Close">${I.close}</button>
       </div>
-      <div class="d-status ${p.halal !== "only" ? "is-" + p.halal : ""}"><b>${esc(h.title)}</b><p>${esc(h.text)}${p.cert ? " Certificate: " + esc(p.cert) + "." : ""}</p></div>
+      <div class="d-status ${p.halal === "local" || p.halal === "name" ? "is-" + p.halal : ""}"><b>${esc(h.title)}</b><p>${esc(h.text)}${p.cert ? " Certificate: " + esc(p.cert) + "." : ""}</p></div>
       <div class="d-actions">
-        <button type="button" class="btn ${mine.saved ? "btn--primary" : "btn--secondary"}" data-save="${esc(p.id)}" aria-pressed="${!!mine.saved}">${I.heart}<span>${mine.saved ? "In Want to go" : "Want to go"}</span></button>
-        <button type="button" class="btn ${mine.visited ? "btn--primary" : "btn--secondary"}" data-visit="${esc(p.id)}" aria-pressed="${!!mine.visited}">${I.check}<span>${mine.visited ? "Been there" : "Mark been there"}</span></button>
+        <button type="button" class="btn ${mine.saved ? "btn--primary" : "btn--soft"}" data-save="${esc(p.id)}" aria-pressed="${!!mine.saved}">${I.heart}<span>${mine.saved ? "In Want to go" : "Want to go"}</span></button>
+        <button type="button" class="btn ${mine.visited ? "btn--teal" : "btn--soft"}" data-visit="${esc(p.id)}" aria-pressed="${!!mine.visited}">${I.check}<span>${mine.visited ? "Been there" : "Mark been there"}</span></button>
         <a class="btn btn--ghost" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">${I.dir}<span>Directions</span></a>
         <a class="btn btn--ghost" href="https://www.google.com/maps/search/?api=1&query=${gq}" target="_blank" rel="noopener">${I.photo}<span>Photos &amp; reviews</span></a>
       </div>
       <dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
       <div class="mine">
         <h3>Nearby mosques</h3>
-        <div id="mosques"><button type="button" class="btn btn--ghost btn--small" data-mosques="${esc(p.id)}">Find mosques within 1.5 km</button></div>
+        <div id="mosques"><button type="button" class="btn btn--soft btn--small" data-mosques="${esc(p.id)}">Find mosques within 1.5 km</button></div>
       </div>
       <div class="mine" id="mineBox">${mineHTML(p, mine)}</div>
       <p class="d-foot">From OpenStreetMap${edited ? ", last changed " + esc(edited) : ""}. <a href="https://www.openstreetmap.org/${esc(p.id)}" target="_blank" rel="noopener">See on OpenStreetMap</a>. Wrong halal status? <a href="https://www.openstreetmap.org/note/new#map=19/${p.lat}/${p.lon}" target="_blank" rel="noopener">Tell the mappers</a>.</p>`;
@@ -741,7 +815,7 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
       mosqueCache.set(p.id, list);
       if ($("#detail").dataset.id === p.id) renderMosques(p, list);
     } catch (e) {
-      box.innerHTML = `<p class="hint">Couldn't look that up right now.</p><button type="button" class="btn btn--ghost btn--small" data-mosques="${esc(p.id)}">Try again</button>`;
+      box.innerHTML = `<p class="hint">Couldn't look that up right now.</p><button type="button" class="btn btn--soft btn--small" data-mosques="${esc(p.id)}">Try again</button>`;
     }
   }
   function renderMosques(p, list) {
@@ -760,18 +834,18 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     const tc = {};
     S.raw.forEach((p) => { if (passBase(p, { ignoreType: true })) tc[p.type] = (tc[p.type] || 0) + 1; });
     $("#filterGroups").innerHTML = `
-      <section class="fgroup"><h3>Halal status</h3><div class="chips">
+      <section class="fgroup"><h3>Halal status</h3><div class="chips chips--wrap">
         ${Object.keys(LEVELS).map((k) => `<button type="button" class="chip" data-level="${k}" aria-pressed="${S.level === k}">${LEVEL_LABEL[k]}</button>`).join("")}
-      </div><p class="note">Fully halal means the whole menu is halal. Halal options means some dishes are. Unconfirmed places only say halal in their name.</p>
-      <div class="chips chips--gap"><button type="button" class="chip" data-f="certified" aria-pressed="${S.certified}">Has a halal certificate on the map</button>
+      </div><p class="note">Fully halal means the whole menu is halal. Halal options means some dishes are. In Malaysia, Local, likely halal adds untagged Malay and Muslim-style places. Unconfirmed places only say halal in their name.</p>
+      <div class="chips chips--wrap chips--gap"><button type="button" class="chip" data-f="certified" aria-pressed="${S.certified}">Has a halal certificate on the map</button>
       <button type="button" class="chip" data-f="noalc" aria-pressed="${S.noalc}">Hide places that serve alcohol</button></div></section>
-      <section class="fgroup"><h3>Type of place</h3><div class="chips">
+      <section class="fgroup"><h3>Type of place</h3><div class="chips chips--wrap">
         ${TYPES.map((t) => `<button type="button" class="chip" data-ftype="${t.id}" aria-pressed="${S.type === t.id}">${esc(t.label)}${t.id !== "all" && tc[t.id] ? ` <span class="num">${tc[t.id]}</span>` : ""}</button>`).join("")}
       </div></section>
-      <section class="fgroup"><h3>Cuisine</h3><div class="chips">
+      <section class="fgroup"><h3>Cuisine</h3><div class="chips chips--wrap">
         ${cc.length ? cc.map(([c, n]) => `<button type="button" class="chip" data-fcuisine="${esc(c)}" aria-pressed="${S.cuisines.has(c)}">${esc(cuisineLabel(c))} <span class="num">${n}</span></button>`).join("") : '<p class="note">No cuisines are listed for places here.</p>'}
       </div></section>
-      <section class="fgroup"><h3>Good to have</h3><div class="chips">
+      <section class="fgroup"><h3>Good to have</h3><div class="chips chips--wrap">
         ${sameClock(S.center) ? `<button type="button" class="chip" data-f="open" aria-pressed="${S.open}">Open now</button>` : ""}
         ${FEATURES.map((f) => `<button type="button" class="chip" data-feat="${f.id}" aria-pressed="${S.features.has(f.id)}">${esc(f.label)}</button>`).join("")}
       </div>${sameClock(S.center) ? "" : '<p class="note">Open now appears when you are in the same time zone as this place.</p>'}</section>`;
@@ -819,6 +893,14 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     const d = t.dataset;
     if (d.go) { e.preventDefault(); $("#detail").open && $("#detail").close(); go(d.go); window.scrollTo(0, 0); return; }
     if (d.city != null) { searchAt(CFG.cities[+d.city]); return; }
+    if (d.trip != null) { const t = TRIP[+d.trip]; if (t) searchAt({ name: t.name, sub: t.country, lat: t.lat, lon: t.lon, km: inSparse(t.lat, t.lon) ? 10 : Math.min(5, t.radiusKm) }); return; }
+    if (d.near != null) { nearMe(); return; }
+    if (d.mapbtn != null) {
+      if (S.view === "explore") setMap(!document.body.classList.contains("show-map"));
+      else if (S.center) { go("explore"); setMap(true); }
+      else { toast("Pick a city or tap Find halal food near me first"); }
+      return;
+    }
     if (d.recent != null) { const r = LS.get("recent", [])[+d.recent]; if (r) searchAt(r); return; }
     if (d.open) { e.preventDefault(); openDetail(d.open); return; }
     if (d.save) { toggleSave(d.save); return; }
@@ -834,7 +916,7 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
       return;
     }
     if (d.type) { S.type = d.type; changed(); return; }
-    if (d.chip === "level") { S.level = S.level === "strict" ? "options" : "strict"; changed(); return; }
+    if (d.chip === "level") { S.level = S.level === "strict" ? (DEFAULT_LEVEL === "strict" ? "options" : DEFAULT_LEVEL) : "strict"; changed(); return; }
     if (d.chip === "open") { S.open = !S.open; changed(); return; }
     if (d.chip === "noalc") { S.noalc = !S.noalc; changed(); return; }
     if (d.cuisine) { S.cuisines.has(d.cuisine) ? S.cuisines.delete(d.cuisine) : S.cuisines.add(d.cuisine); changed(); return; }
@@ -855,22 +937,19 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     }
   });
   function clearFilters() {
-    S.level = "strict"; S.type = "all"; S.cuisines.clear(); S.features.clear(); S.open = S.noalc = S.certified = false;
+    S.level = DEFAULT_LEVEL; S.type = "all"; S.cuisines.clear(); S.features.clear(); S.open = S.noalc = S.certified = false;
   }
 
   $("#map").addEventListener("click", (e) => {
     const a = e.target.closest("[data-open]");
     if (a) { e.preventDefault(); openDetail(a.dataset.open); }
   });
-  $("#results").addEventListener("pointerover", (e) => { const r = e.target.closest(".row"); if (r) markHot(r.dataset.id); });
-  $("#results").addEventListener("focusin", (e) => { const r = e.target.closest(".row"); if (r) markHot(r.dataset.id); });
+  $("#results").addEventListener("pointerover", (e) => { const r = e.target.closest(".card"); if (r) markHot(r.dataset.id); });
+  $("#results").addEventListener("focusin", (e) => { const r = e.target.closest(".card"); if (r) markHot(r.dataset.id); });
   $("#results").addEventListener("click", (e) => { if (e.target.id === "retry") load(); });
 
   $("#sort").addEventListener("change", (e) => { S.sort = e.target.value; changed(); });
   $("#radius").addEventListener("change", (e) => { S.radius = +e.target.value; writeHash(); readHash(); });
-  $("#nearMe").addEventListener("click", nearMe);
-  $("#nearMeHome").addEventListener("click", nearMe);
-  $("#focusSearch").addEventListener("click", () => $("#q").focus());
   $("#searchArea").addEventListener("click", () => {
     const c = map.getCenter(), b = map.getBounds();
     const km = Math.min(10, Math.max(1, Math.round(distKm({ lat: c.lat, lon: c.lng }, { lat: b.getNorth(), lon: c.lng }))));
@@ -878,12 +957,7 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
     S.radius = [1, 2, 3, 5, 10].reduce((best, r) => (Math.abs(r - km) < Math.abs(best - km) ? r : best), 3);
     lastFit = ""; writeHash(); readHash();
   });
-  $("#viewToggle").addEventListener("click", () => {
-    const on = document.body.classList.toggle("show-map");
-    $("#viewToggle").textContent = on ? "List" : "Map";
-    $("#viewToggle").setAttribute("aria-pressed", on);
-    if (on && map) setTimeout(() => { map.invalidateSize(); lastFit = ""; renderMap(true); }, 0);
-  });
+
 
   $("#chips").addEventListener("click", (e) => { if (e.target.closest("#openFilters")) { renderFilterSheet(); $("#filters").showModal(); } });
   $("#clearFilters").addEventListener("click", () => { clearFilters(); renderFilterSheet(); });
@@ -940,5 +1014,6 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
   renderHome();
   renderCounts();
   if (document.readyState === "complete") startSync(); else window.addEventListener("load", startSync);
-  readHash();
+  // Read the trip-city index first (max 2.5 s) so a link to a trip city uses the saved data.
+  Promise.race([loadTripIndex(), new Promise((r) => setTimeout(r, 2500))]).then(readHash);
 })();

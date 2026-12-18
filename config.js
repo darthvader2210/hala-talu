@@ -15,14 +15,16 @@ window.HALA_CONFIG = {
 
   // Which places show first:
   //   "strict"  fully halal only (the place serves only halal food)
-  //   "options" also places that have halal options on the menu
+  //   "options" also places with halal options, and "Local, likely halal" places in Malaysia
   //   "all"     also places that only say "halal" in their name (not confirmed on the map)
-  defaultHalalLevel: "strict",
+  // "options" is the default because in Dubai, Malaysia and Vietnam almost no place is tagged fully halal.
+  defaultHalalLevel: "options",
 
   // Search radius in km when you pick a city or use your location.
   defaultRadiusKm: 3,
 
-  // Cities on the home screen. Add or remove any: name, country, lat, lon.
+  // Trip cities (saved into the site) are listed in trip-cities.json.
+  // These extra cities on the home screen are searched live. Add or remove any: name, country, lat, lon.
   cities: [
     { name: "Dubai", country: "United Arab Emirates", lat: 25.2048, lon: 55.2708 },
     { name: "Istanbul", country: "Türkiye", lat: 41.0082, lon: 28.9784 },

@@ -4,59 +4,71 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Hala Talu</title>
-<meta name="description" content="Halal places to eat, anywhere in the world: search by city, cuisine and type, see them on a map, and keep a list of where to go next.">
-<meta name="theme-color" content="#0f2a1e">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230f2a1e'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' text-anchor='middle' fill='%23e9f27a'%3EH%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Halal places to eat, anywhere you travel: search by city, cuisine and type, see them on a map, and keep a list of where to go next.">
+<meta name="theme-color" content="#FFF5EE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hala Talu">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23C24429'/%3E%3Ctext x='32' y='44' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='800' font-size='36' text-anchor='middle' fill='%23FFF5EE'%3EH%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Prata&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="./app.css?v=3">
-<script src="./config.js?v=3"></script>
+<link rel="stylesheet" href="./app.css?v=4">
+<script src="./config.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#results">Skip to results</a>
 
 <header class="bar">
-  <a class="wordmark" href="#" data-go="home" id="wordmark">Hala Talu</a>
-
+  <div class="bar__row">
+    <a class="wordmark" href="#" data-go="home" id="wordmark">Hala Talu</a>
+    <nav class="toptabs" aria-label="Sections">
+      <a href="#" data-go="home" class="toptab" data-tab="explore">Explore</a>
+      <a href="#saved" data-go="saved" class="toptab" data-tab="saved">Want to go <span class="count num" data-count="saved"></span></a>
+      <a href="#visited" data-go="visited" class="toptab" data-tab="visited">Been there <span class="count num" data-count="visited"></span></a>
+    </nav>
+    <button class="btn btn--soft btn--small nearme" type="button" data-near>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+      <span>Near me</span>
+    </button>
+  </div>
   <form class="search" id="searchForm" role="search" autocomplete="off">
     <label class="visually-hidden" for="q">City, area or address</label>
     <svg class="search__icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="q" name="q" type="search" placeholder="Search a city, area or airport" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list" enterkeyhint="search">
+    <input id="q" name="q" type="search" placeholder="Search a city, area or hotel" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list" enterkeyhint="search">
     <ul class="suggest" id="suggest" role="listbox" hidden></ul>
   </form>
-
-  <button class="btn btn--ghost btn--icon-text" type="button" id="nearMe">
-    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
-    <span>Near me</span>
-  </button>
-
-  <nav class="tabs" aria-label="Sections">
-    <a href="#" data-go="home" class="tab" id="tabExplore">Explore</a>
-    <a href="#saved" data-go="saved" class="tab" id="tabSaved">Want to go <span class="count num" id="savedCount"></span></a>
-    <a href="#visited" data-go="visited" class="tab" id="tabVisited">Been there <span class="count num" id="visitedCount"></span></a>
-  </nav>
 </header>
 
 <!-- Home -->
 <main id="home" class="home" tabindex="-1">
-  <div class="home__inner">
+  <section class="hello">
     <h1 id="greeting">Where are we eating today?</h1>
-    <p class="home__tagline" id="tagline">Halal places to eat, anywhere you travel.</p>
-    <div class="home__actions">
-      <button class="btn btn--primary" type="button" id="nearMeHome">Find halal food near me</button>
-      <button class="btn btn--secondary" type="button" id="focusSearch">Search a city</button>
-    </div>
+    <p class="hello__tag" id="tagline">Halal places to eat, anywhere you travel.</p>
+    <button class="btn btn--primary btn--big" type="button" data-near>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+      Find halal food near me
+    </button>
+  </section>
 
-    <h2 class="home__head">Pick a city</h2>
-    <ul class="cities" id="cities"></ul>
+  <section class="block" id="tripBlock" hidden>
+    <h2>Your trip</h2>
+    <p class="block__sub">Saved for the trip, so these load fast on any connection.</p>
+    <div id="trip"></div>
+  </section>
 
-    <h2 class="home__head" id="recentHead" hidden>Recently looked at</h2>
-    <ul class="recent" id="recent" hidden></ul>
+  <section class="block" id="recentBlock" hidden>
+    <h2>Recently looked at</h2>
+    <ul class="pills" id="recent"></ul>
+  </section>
 
-    <p class="home__note">Places come from <a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">OpenStreetMap</a>, mapped by people around the world. Halal status can change, so check with the restaurant when it matters.</p>
-  </div>
+  <section class="block">
+    <h2>More cities</h2>
+    <ul class="pills" id="cities"></ul>
+  </section>
+
+  <p class="home__note">Places come from <a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">OpenStreetMap</a>, mapped by people around the world. Halal status can change, so check with the restaurant when it matters.</p>
 </main>
 
 <!-- Explore -->
@@ -66,11 +78,8 @@
       <h1 id="placeTitle">Halal food</h1>
       <p class="panel__sub" id="placeSub" aria-live="polite"></p>
     </div>
-
     <div class="types" role="group" aria-label="Type of place" id="types"></div>
-
     <div class="chips" role="group" aria-label="Quick filters" id="chips"></div>
-
     <div class="toolbar">
       <label class="select">
         <span>Sort</span>
@@ -91,26 +100,37 @@
         </select>
       </label>
     </div>
-
     <div class="results" id="results" tabindex="-1" aria-busy="false"></div>
   </div>
 
   <div class="mapwrap" id="mapwrap">
     <div id="map" role="region" aria-label="Map of the places in the list"></div>
-    <button class="btn btn--secondary btn--small searcharea" type="button" id="searchArea" hidden>Search this area</button>
+    <button class="btn btn--soft btn--small searcharea" type="button" id="searchArea" hidden>Search this area</button>
   </div>
-
-  <button class="btn btn--primary viewtoggle" type="button" id="viewToggle" aria-pressed="false">Map</button>
 </section>
 
 <!-- Saved / visited -->
 <main id="lists" class="lists" hidden tabindex="-1">
-  <div class="lists__inner">
-    <h1 id="listTitle">Want to go</h1>
-    <p class="lists__sub" id="listSub"></p>
-    <div id="listBody"></div>
-  </div>
+  <h1 id="listTitle">Want to go</h1>
+  <p class="lists__sub" id="listSub"></p>
+  <div id="listBody"></div>
 </main>
+
+<!-- Bottom navigation (phones) -->
+<nav class="tabbar" aria-label="Sections">
+  <a href="#" data-go="home" class="tabbar__item" data-tab="explore">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span>Explore</span>
+  </a>
+  <button type="button" class="tabbar__item" data-mapbtn data-tab="map">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Map</span>
+  </button>
+  <a href="#saved" data-go="saved" class="tabbar__item" data-tab="saved">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Want to go</span><b class="dot num" data-count="saved"></b>
+  </a>
+  <a href="#visited" data-go="visited" class="tabbar__item" data-tab="visited">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Been there</span><b class="dot num" data-count="visited"></b>
+  </a>
+</nav>
 
 <!-- Place detail -->
 <dialog class="sheet" id="detail" aria-labelledby="dName">
@@ -118,10 +138,10 @@
 </dialog>
 
 <!-- All filters -->
-<dialog class="sheet sheet--filters" id="filters" aria-labelledby="fTitle">
+<dialog class="sheet" id="filters" aria-labelledby="fTitle">
   <form method="dialog" class="sheet__inner filters" id="filterForm">
     <div class="sheet__top">
-      <h2 id="fTitle">All filters</h2>
+      <h2 id="fTitle">Filters</h2>
       <button class="iconbtn" value="close" aria-label="Close filters"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <div id="filterGroups"></div>
@@ -144,6 +164,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" defer></script>
-<script src="./app.js?v=3" defer></script>
+<script src="./app.js?v=4" defer></script>
 </body>
 </html>
