@@ -199,7 +199,13 @@
   }
 
   /* ---------------- Overpass ---------------- */
-  const ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+  // Tried in order, one at a time. A server that errors, sends a non-JSON page or takes over 20 s is skipped.
+  // (ovp.dresel.systems is left out on purpose: it only holds Europe and answers "nothing here" elsewhere.)
+  const ENDPOINTS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter"
+  ];
   function buildQuery(c, km) {
     const a = `(around:${Math.round(km * 1000)},${c.lat.toFixed(5)},${c.lon.toFixed(5)})`;
     const food = '["amenity"~"^(restaurant|fast_food|cafe|food_court|ice_cream)$"]';
@@ -215,13 +221,25 @@ nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|ح
   async function overpass(query, signal) {
     let lastErr = "network";
     for (const url of ENDPOINTS) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 20000);
+      const onAbort = () => ctl.abort();
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
       try {
-        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
-        if (res.ok) return await res.json();
-        lastErr = res.status === 429 || res.status === 504 ? "busy" : "server";
+        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal });
+        if (res.ok) {
+          const text = await res.text();
+          let json = null;
+          try { json = JSON.parse(text); } catch (e) { json = null; }
+          if (json && Array.isArray(json.elements) && !json.remark) return json;
+          lastErr = "server";
+        } else lastErr = res.status === 429 || res.status === 504 ? "busy" : "server";
       } catch (e) {
-        if (e.name === "AbortError") throw e;
-        lastErr = "network";
+        if (signal && signal.aborted) throw e;
+        lastErr = e.name === "AbortError" ? "busy" : "network";
+      } finally {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", onAbort);
       }
     }
     const err = new Error(lastErr); err.kind = lastErr; throw err;
