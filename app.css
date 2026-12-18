@@ -3,8 +3,8 @@
  * axes: dark/high-contrast-serif/chromatic-green · posture: drenched · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: E, map tiles are OSM's own light style, recoloured with a filter so the green page does not break */
 /* waive 64: no mono labels anywhere; outlier face unused */
-@import url("./tokens.css");
-@import url("./base.css");
+@import url("./tokens.css?v=3");
+@import url("./base.css?v=3");
 
 /* ---------- Semantic layer (design-system: primitive → semantic → component) ---------- */
 :root {
