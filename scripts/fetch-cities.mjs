@@ -8,7 +8,7 @@ const ENDPOINTS = [
   "https://maps.vk.com/osm/tools/overpass/api/interpreter",
   "https://overpass.private.coffee/api/interpreter"
 ];
-const KEEP = /^(name|name:en|brand|amenity|shop|cuisine|diet:.*|halal.*|butcher|drink:alcohol|alcohol|opening_hours|phone|contact:phone|website|contact:website|contact:instagram|contact:facebook|takeaway|delivery|outdoor_seating|wheelchair|addr:housenumber|addr:street|addr:city|addr:suburb|building)$/;
+const KEEP = /^(name|name:en|brand|amenity|shop|cuisine|diet:.*|halal.*|butcher|drink:alcohol|alcohol|religion|website:menu|menu:url|female|opening_hours|phone|contact:phone|website|contact:website|contact:instagram|contact:facebook|takeaway|delivery|outdoor_seating|wheelchair|addr:housenumber|addr:street|addr:city|addr:suburb|building)$/;
 
 const FOOD = '["amenity"~"^(restaurant|fast_food|cafe|food_court|ice_cream)$"]';
 const SHOPS = '["shop"~"^(bakery|pastry|confectionery|butcher|supermarket|convenience|deli|greengrocer)$"]';
@@ -25,7 +25,10 @@ nwr${FOOD}["diet:halal"~"^(only|yes|limited)$"]${a};
 nwr${FOOD}["halal"~"^(only|yes)$"]${a};
 nwr${SHOPS}["diet:halal"~"^(only|yes)$"]${a};
 nwr["shop"="butcher"]["butcher"="halal"]${a};
-nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|حلال",i]${a};${local}
+nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|حلال",i]${a};
+nwr${FOOD}["diet:vegetarian"="only"]${a};
+nwr${FOOD}["diet:vegan"="only"]${a};
+nwr["amenity"="place_of_worship"]["religion"="muslim"]${a};${local}
 );out center meta;`;
 }
 

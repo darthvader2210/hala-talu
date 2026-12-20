@@ -1,12 +1,77 @@
 {
   "_note": "Cities saved into the site. Edit this list, commit, and the weekly job (or Actions > Refresh trip cities > Run workflow) refetches them. radiusKm is how far around the centre to save. localHalal adds untagged local Muslim-friendly places (use for Muslim-majority countries).",
   "cities": [
-    { "slug": "hanoi", "name": "Hanoi", "country": "Vietnam", "lat": 21.0285, "lon": 105.8542, "radiusKm": 10, "localHalal": false },
-    { "slug": "ha-long", "name": "Ha Long", "country": "Vietnam", "lat": 20.9560, "lon": 107.0480, "radiusKm": 10, "localHalal": false },
-    { "slug": "ho-chi-minh-city", "name": "Ho Chi Minh City", "country": "Vietnam", "lat": 10.7769, "lon": 106.7009, "radiusKm": 10, "localHalal": false },
-    { "slug": "da-nang", "name": "Da Nang", "country": "Vietnam", "lat": 16.0544, "lon": 108.2022, "radiusKm": 10, "localHalal": false },
-    { "slug": "hoi-an", "name": "Hoi An", "country": "Vietnam", "lat": 15.8801, "lon": 108.3380, "radiusKm": 8, "localHalal": false },
-    { "slug": "kuala-lumpur", "name": "Kuala Lumpur", "country": "Malaysia", "lat": 3.1478, "lon": 101.6953, "radiusKm": 10, "localHalal": true },
-    { "slug": "penang", "name": "Penang (George Town)", "country": "Malaysia", "lat": 5.4141, "lon": 100.3288, "radiusKm": 8, "localHalal": true }
+    {
+      "slug": "bangkok",
+      "name": "Bangkok",
+      "country": "Thailand",
+      "lat": 13.7466,
+      "lon": 100.5393,
+      "radiusKm": 10,
+      "localHalal": false
+    },
+    {
+      "slug": "hanoi",
+      "name": "Hanoi",
+      "country": "Vietnam",
+      "lat": 21.0285,
+      "lon": 105.8542,
+      "radiusKm": 10,
+      "localHalal": false
+    },
+    {
+      "slug": "ha-long",
+      "name": "Ha Long",
+      "country": "Vietnam",
+      "lat": 20.956,
+      "lon": 107.048,
+      "radiusKm": 10,
+      "localHalal": false
+    },
+    {
+      "slug": "ho-chi-minh-city",
+      "name": "Ho Chi Minh City",
+      "country": "Vietnam",
+      "lat": 10.7769,
+      "lon": 106.7009,
+      "radiusKm": 10,
+      "localHalal": false
+    },
+    {
+      "slug": "da-nang",
+      "name": "Da Nang",
+      "country": "Vietnam",
+      "lat": 16.0544,
+      "lon": 108.2022,
+      "radiusKm": 10,
+      "localHalal": false
+    },
+    {
+      "slug": "hoi-an",
+      "name": "Hoi An",
+      "country": "Vietnam",
+      "lat": 15.8801,
+      "lon": 108.338,
+      "radiusKm": 8,
+      "localHalal": false
+    },
+    {
+      "slug": "kuala-lumpur",
+      "name": "Kuala Lumpur",
+      "country": "Malaysia",
+      "lat": 3.1478,
+      "lon": 101.6953,
+      "radiusKm": 10,
+      "localHalal": true
+    },
+    {
+      "slug": "penang",
+      "name": "Penang (George Town)",
+      "country": "Malaysia",
+      "lat": 5.4141,
+      "lon": 100.3288,
+      "radiusKm": 8,
+      "localHalal": true
+    }
   ]
 }

@@ -40,6 +40,12 @@ window.HALA_CONFIG = {
     { name: "Bali", country: "Indonesia", lat: -8.6500, lon: 115.2167 }
   ],
 
+  // Google ratings, reviews, price for two, review summaries and photos.
+  // Paste a browser API key locked to https://darthvader2210.github.io/* (see README). Leave "" to turn this off.
+  google: {
+    key: ""
+  },
+
   // Sync saved places, visited places, ratings and notes between her devices.
   // Uses the same Firebase project as Leak Hunt. Set enabled: false to keep everything on one device.
   sync: {

@@ -2,8 +2,8 @@
  * nav: bottom tab bar on phones (Explore, Map, Want to go, Been there), top bar with tabs on wide screens · signature: halal status as a coloured badge on every card, teal for confirmed, amber for local-likely · states: loading, empty, error, busy, full · colourway: peach
  * axes: light/rounded-sans/warm-coral · posture: soft · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: E, map tiles are OSM's own style; kept plain so streets stay readable */
-@import url("./tokens.css?v=4");
-@import url("./base.css?v=4");
+@import url("./tokens.css?v=6");
+@import url("./base.css?v=6");
 
 /* ---------- Semantic layer ---------- */
 :root {
@@ -378,3 +378,46 @@ body.is-explore .foot { display: none; }
   .thumb { width: 44px; height: 44px; }
 }
 .chips--gap { margin-top: var(--space-xs); }
+
+/* ---------- Pure veg ---------- */
+.badge--veg { background: var(--color-veg-soft); color: var(--color-veg); }
+.thumb--veg { background: var(--color-veg-soft); color: var(--color-veg); }
+.pin--veg { background: var(--color-pin-veg); }
+.d-status.is-veg { background: var(--color-veg-soft); color: var(--color-veg); }
+.card__meta .rate { color: var(--text-strong); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* ---------- Detail extras ---------- */
+.btn--wide { grid-column: 1 / -1; }
+.gbox { margin-top: var(--space-md); padding: var(--space-md); background: var(--surface-card); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.gbox .hint { font-size: var(--text-sm); color: var(--text-quiet); }
+.g-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-sm); }
+.g-score { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.g-score b { font-size: 2rem; font-weight: 800; color: var(--text-strong); line-height: 1; }
+.g-score > span { font-size: var(--text-sm); color: var(--text-quiet); width: 100%; }
+.g-stars { display: inline-flex; gap: var(--space-3xs); }
+.g-stars i { width: 14px; height: 14px; background: var(--line-strong); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.g-stars i.on { background: var(--color-star); }
+.g-stars i.half { background: linear-gradient(90deg, var(--color-star) 50%, var(--line-strong) 50%); }
+.g-price { display: grid; text-align: right; }
+.g-price span { font-size: var(--text-xs); font-weight: 700; color: var(--text-quiet); }
+.g-price b { font-size: 1rem; font-weight: 800; color: var(--color-halal-ink); }
+.g-photos { display: flex; gap: var(--space-xs); margin: var(--space-md) calc(-1 * var(--space-md)) 0; padding: 0 var(--space-md); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; }
+.g-photos::-webkit-scrollbar { display: none; }
+.g-photos figure { flex: none; margin: 0; width: 220px; scroll-snap-align: start; }
+.g-photos img { display: block; width: 220px; height: 160px; object-fit: cover; border-radius: 14px; background: var(--surface-soft); }
+.g-photos figcaption { font-size: 11px; color: var(--text-quiet); margin-top: var(--space-3xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-photos figcaption a { color: inherit; }
+.g-sum { margin-top: var(--space-md); padding: var(--space-sm) var(--space-md); background: var(--surface-soft); border-radius: 14px; }
+.g-sum h4 { font-size: var(--text-sm); font-weight: 800; color: var(--text-strong); }
+.g-sum p { margin-top: var(--space-3xs); font-size: var(--text-sm); color: var(--text-body); }
+.g-sum small { display: block; margin-top: var(--space-2xs); font-size: 11px; color: var(--text-quiet); }
+.g-traits { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin-top: var(--space-sm); }
+.g-traits span { font-size: var(--text-xs); font-weight: 700; padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-pill); background: var(--color-halal-soft); color: var(--color-halal-ink); }
+.g-reviews { list-style: none; margin: var(--space-md) 0 0; padding: 0; display: grid; gap: var(--space-sm); }
+.g-reviews li { padding-top: var(--space-sm); border-top: var(--rule-hair) solid var(--line); }
+.g-rv-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); }
+.g-rv-top a { font-weight: 800; color: var(--text-strong); text-decoration: none; }
+.g-rv-top > span { color: var(--text-quiet); font-size: var(--text-xs); }
+.g-reviews p { margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--text-body); }
+.g-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-xs); margin-top: var(--space-md); font-size: var(--text-xs); color: var(--text-quiet); }
+.g-foot a { font-weight: 800; font-size: var(--text-sm); }

@@ -21,6 +21,8 @@
     close: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     star: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
     filter: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
+    menu: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
+    bag: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>',
     restaurant: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1-3 4-3 8h3"/></svg>',
     quick: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11a8 6 0 0 1 16 0z"/><path d="M3 14h18M5 17h14a0 0 0 0 1 0 0 3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/></svg>',
     cafe: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/></svg>',
@@ -63,16 +65,23 @@
     { id: "outdoor", label: "Outdoor seating" },
     { id: "wheelchair", label: "Wheelchair access" },
     { id: "veg", label: "Vegetarian options" },
+    { id: "vegan", label: "Vegan" },
+    { id: "pureveg", label: "Pure veg" },
+    { id: "prayer", label: "Mosque within 500 m" },
+    { id: "family", label: "Family friendly" },
     { id: "contact", label: "Has a phone or website" }
   ];
+  const PRICE_LABEL = { 1: "$", 2: "$$", 3: "$$$", 4: "$$$$" };
+  const DIET = FEATURES.filter((f) => ["veg", "vegan", "pureveg"].includes(f.id));
 
   const HALAL = {
     only: { badge: "Fully halal", title: "Fully halal", text: "Mapped as serving only halal food." },
     yes: { badge: "Halal options", title: "Has halal options", text: "Mapped as offering halal food, but not everything on the menu may be halal. Ask before you order." },
     local: { badge: "Local, likely halal", title: "Local, likely halal", text: "Not tagged halal on the map, but it is a local Malay or Muslim-style place in a Muslim-majority area. Look for the JAKIM halal logo at the door, or ask the staff." },
+    veg: { badge: "Pure veg", title: "Pure vegetarian", text: "Serves no meat or fish, so there is no halal meat question. Some sauces or desserts can contain alcohol (wine, mirin), so ask if that matters." },
     name: { badge: "Says halal", title: "Says halal in its name", text: "The name mentions halal, but nobody has confirmed it on the map yet. Check with the staff." }
   };
-  const LEVELS = { strict: ["only"], options: ["only", "yes", "local"], all: ["only", "yes", "local", "name"] };
+  const LEVELS = { strict: ["only"], options: ["only", "yes", "local", "veg"], all: ["only", "yes", "local", "veg", "name"] };
   const LEVEL_LABEL = { strict: "Fully halal only", options: "Halal and halal options", all: "Everything, including unconfirmed" };
   const DEFAULT_LEVEL = LEVELS[CFG.defaultHalalLevel] ? CFG.defaultHalalLevel : "options";
 
@@ -89,6 +98,7 @@
     center: null, label: "", sub: "", radius: Number(CFG.defaultRadiusKm) || 3,
     level: DEFAULT_LEVEL,
     type: "all", cuisines: new Set(), open: false, noalc: false, certified: false, features: new Set(), sort: "distance",
+    minRating: 0, prices: new Set(), mosques: [], google: null,
     raw: [], places: [], shown: 40, loading: false, error: null, fromGeo: false,
     hot: null
   };
@@ -176,6 +186,7 @@
     const cu = (t.cuisine || "").replace(/;/g, " ");
     const alc = (t["drink:alcohol"] || t.alcohol || "").toLowerCase();
     if (/halal|حلال|helal/i.test(nm)) return "name";
+    if ((t["diet:vegetarian"] === "only" || t["diet:vegan"] === "only") && t.amenity && alc !== "yes" && alc !== "served") return "veg";
     if (inLocalHalal(lat, lon) && t.amenity && !NOT_HALAL.test(nm + " " + cu) && !/chinese|pork/i.test(cu) && alc !== "yes" && alc !== "served"
         && (LOCAL_CUISINE.test(cu) || LOCAL_NAME.test(nm))) return "local";
     return null;
@@ -195,7 +206,7 @@
     const t = el.tags || {};
     const lat = el.lat != null ? el.lat : el.center && el.center.lat;
     const lon = el.lon != null ? el.lon : el.center && el.center.lon;
-    if (lat == null) return null;
+    if (lat == null || t.amenity === "place_of_worship") return null;
     const halal = halalOf(t, lat, lon);
     if (!halal) return null;
     const name = t["name:en"] || t.name || t.brand || "";
@@ -209,6 +220,9 @@
       cert: t["halal:certification"] || t["diet:halal:certification"] || t["halal:certified"] || "",
       takeaway: yes(t.takeaway), delivery: yes(t.delivery), outdoor: yes(t.outdoor_seating), wheelchair: t.wheelchair === "yes",
       veg: yes(t["diet:vegetarian"]) || yes(t["diet:vegan"]),
+      vegan: yes(t["diet:vegan"]),
+      pureveg: t["diet:vegetarian"] === "only" || t["diet:vegan"] === "only",
+      menu: t["website:menu"] || t["menu:url"] || "",
       phone: t.phone || t["contact:phone"] || "", website: t.website || t["contact:website"] || "",
       instagram: t["contact:instagram"] || "", facebook: t["contact:facebook"] || "",
       hours: t.opening_hours || "",
@@ -217,6 +231,20 @@
     };
     p.detail = ["cuisines", "hours", "phone", "website", "addr"].reduce((n, k) => n + (p[k] && p[k].length ? 1 : 0), 0) + (p.cert ? 1 : 0);
     return p;
+  }
+
+  function mosqueOf(el) {
+    const t = el.tags || {};
+    if (t.amenity !== "place_of_worship" || t.religion !== "muslim") return null;
+    const lat = el.lat != null ? el.lat : el.center && el.center.lat;
+    const lon = el.lon != null ? el.lon : el.center && el.center.lon;
+    if (lat == null) return null;
+    return { name: t["name:en"] || t.name || (t.building === "mosque" ? "Mosque" : "Prayer room"), lat, lon };
+  }
+  function nearestMosque(p, list) {
+    let best = null;
+    for (const m of list) { const d = distKm(p, m); if (!best || d < best.d) best = { ...m, d }; }
+    return best;
   }
 
   /* ---------------- Overpass ---------------- */
@@ -236,10 +264,13 @@ nwr${food}["diet:halal"~"^(only|yes|limited)$"]${a};
 nwr${food}["halal"~"^(only|yes)$"]${a};
 nwr${shops}["diet:halal"~"^(only|yes)$"]${a};
 nwr["shop"="butcher"]["butcher"="halal"]${a};
-nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|حلال",i]${a};${inLocalHalal(c.lat, c.lon) ? `
+nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]["name"~"halal|helal|حلال",i]${a};
+nwr${food}["diet:vegetarian"="only"]${a};
+nwr${food}["diet:vegan"="only"]${a};
+nwr["amenity"="place_of_worship"]["religion"="muslim"]${a};${inLocalHalal(c.lat, c.lon) ? `
 nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["cuisine"~"malay|malaysian|indonesian|mamak|nasi|arab|middle_eastern|turkish|pakistani|yemeni|lebanese|persian|afghan|bangladeshi|halal",i]${a};
 nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|warung|kandar|roti canai|satay|sate|briyani|biryani|ayam penyet|kedai makan|muslim|melayu|mee rebus|laksa",i]${a};` : ""}
-);out center meta 900;`;
+);out center meta 1500;`;
   }
   async function overpass(query, signal) {
     let lastErr = "network";
@@ -267,7 +298,7 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
     }
     const err = new Error(lastErr); err.kind = lastErr; throw err;
   }
-  function cacheKey(c, km) { return "q:" + c.lat.toFixed(3) + "," + c.lon.toFixed(3) + "," + km; }
+  function cacheKey(c, km) { return "q2:" + c.lat.toFixed(3) + "," + c.lon.toFixed(3) + "," + km; }
   function readCache(k) {
     const all = LS.get("cache", {});
     const hit = all[k];
@@ -293,6 +324,12 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
       renderHome();
     } catch (e) { /* no trip data yet */ }
   }
+  function split(elements) {
+    const seen = new Set();
+    const places = elements.map(norm).filter((p) => p && !seen.has(p.id) && seen.add(p.id));
+    const mosques = elements.map(mosqueOf).filter(Boolean);
+    return { places, mosques };
+  }
   function tripFor(c, km) {
     return TRIP.find((t) => distKm(c, t) + km <= t.radiusKm + 0.6) || null;
   }
@@ -302,8 +339,7 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
       const res = await fetch("data/" + t.slug + ".json?u=" + encodeURIComponent(t.updated));
       if (!res.ok) return null;
       const j = await res.json();
-      const seen = new Set();
-      const d = (j.elements || []).map(norm).filter((p) => p && !seen.has(p.id) && seen.add(p.id));
+      const d = split(j.elements || []);
       tripCache.set(t.slug, d);
       return d;
     } catch (e) { return null; }
@@ -321,14 +357,20 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
     S.source = trip ? "trip" : "live"; S.sourceDate = trip ? trip.updated : "";
     try {
       let data = trip ? await tripData(trip) : readCache(key);
-      if (trip && data) data = data.filter((p) => distKm(S.center, p) <= S.radius + 0.05);
+      if (data && Array.isArray(data)) data = null;
       if (!data) {
         const json = await overpass(buildQuery(S.center, S.radius), ctl.signal);
-        const seen = new Set();
-        data = (json.elements || []).map(norm).filter((p) => p && !seen.has(p.id) && seen.add(p.id));
+        data = split(json.elements || []);
         writeCache(key, data);
       }
-      S.raw = data.map((p) => Object.assign({}, p, { dist: distKm(S.center, p) }));
+      const near = (x) => distKm(S.center, x) <= S.radius + 0.05;
+      S.mosques = (data.mosques || []).filter((m) => distKm(S.center, m) <= S.radius + 1);
+      S.raw = data.places.filter(near).map((p) => {
+        const m = nearestMosque(p, S.mosques);
+        return Object.assign({}, p, { dist: distKm(S.center, p), mosque: m, prayer: !!(m && m.d <= 0.5) });
+      });
+      S.google = null;
+      enrichArea();
     } catch (e) {
       if (e.name === "AbortError") return;
       S.raw = []; S.error = e.kind || "network";
@@ -348,8 +390,12 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
     if (S.open && openNow(p) !== true) return false;
     for (const f of S.features) {
       if (f === "contact") { if (!p.phone && !p.website) return false; }
+      else if (f === "family") { if (!(p.g && (p.g.kids || p.g.kidsMenu))) return false; }
+      else if (f === "delivery") { if (!(p.delivery || (p.g && p.g.delivery))) return false; }
       else if (!p[f]) return false;
     }
+    if (S.minRating && !(p.g && p.g.rating >= S.minRating)) return false;
+    if (S.prices.size && !(p.g && S.prices.has(p.g.priceLevel))) return false;
     return true;
   }
   const hoursCache = new Map();
@@ -360,13 +406,14 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
     const by = {
       distance: (a, b) => a.dist - b.dist,
       detail: (a, b) => b.detail - a.detail || a.dist - b.dist,
-      name: (a, b) => a.name.localeCompare(b.name)
+      name: (a, b) => a.name.localeCompare(b.name),
+      rating: (a, b) => ((b.g && b.g.rating) || 0) - ((a.g && a.g.rating) || 0) || a.dist - b.dist
     }[S.sort];
     list.sort((a, b) => (a.halal === b.halal || S.sort !== "distance" ? 0 : 0) || by(a, b));
     S.places = list;
   }
   function activeFilterCount() {
-    return S.cuisines.size + S.features.size + (S.open ? 1 : 0) + (S.noalc ? 1 : 0) + (S.certified ? 1 : 0) + (S.level !== DEFAULT_LEVEL ? 1 : 0);
+    return S.cuisines.size + S.features.size + S.prices.size + (S.minRating ? 1 : 0) + (S.open ? 1 : 0) + (S.noalc ? 1 : 0) + (S.certified ? 1 : 0) + (S.level !== DEFAULT_LEVEL ? 1 : 0);
   }
 
   /* ---------------- Personal store + Firebase sync ---------------- */
@@ -455,6 +502,8 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
       if (S.noalc) q.set("noalc", "1");
       if (S.certified) q.set("cert", "1");
       if (S.sort !== "distance") q.set("sort", S.sort);
+      if (S.minRating) q.set("rating", String(S.minRating));
+      if (S.prices.size) q.set("price", [...S.prices].join(","));
       h = "#explore?" + q.toString();
     } else if (S.view === "saved") h = "#saved";
     else if (S.view === "visited") h = "#visited";
@@ -477,7 +526,9 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
       S.cuisines = new Set((q.get("cuisine") || "").split(",").filter(Boolean));
       S.features = new Set((q.get("has") || "").split(",").filter(Boolean));
       S.open = q.get("open") === "1"; S.noalc = q.get("noalc") === "1"; S.certified = q.get("cert") === "1";
-      S.sort = ["distance", "detail", "name"].includes(q.get("sort")) ? q.get("sort") : "distance";
+      S.sort = ["distance", "detail", "name", "rating"].includes(q.get("sort")) ? q.get("sort") : "distance";
+      S.minRating = q.get("rating") === "4" ? 4 : 0;
+      S.prices = new Set((q.get("price") || "").split(",").map(Number).filter((n) => n >= 1 && n <= 4));
       show("explore");
       const moved = !prev || prev.lat !== lat || prev.lon !== lon || S.lastRadius !== S.radius;
       S.lastRadius = S.radius;
@@ -618,6 +669,8 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
       else if (o === false) parts.push('<span class="closed">Closed now</span>');
     }
     if (p.cert) parts.push("<span>Certified</span>");
+    if (p.g && p.g.rating) parts.push(`<span class="rate">★ ${p.g.rating.toFixed(1)}</span>`);
+    if (p.g && p.g.priceLevel) parts.push(`<span class="rate">${PRICE_LABEL[p.g.priceLevel]}</span>`);
     return parts.join("");
   }
   function rowHTML(p, opts = {}) {
@@ -655,6 +708,10 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
     chips.push(`<button type="button" class="chip" data-chip="level" aria-pressed="${S.level === "strict"}">Fully halal only</button>`);
     if (sameClock(S.center)) chips.push(`<button type="button" class="chip" data-chip="open" aria-pressed="${S.open}">Open now</button>`);
     chips.push(`<button type="button" class="chip" data-chip="noalc" aria-pressed="${S.noalc}">No alcohol</button>`);
+    chips.push(`<button type="button" class="chip" data-qfeat="pureveg" aria-pressed="${S.features.has("pureveg")}">Pure veg</button>`);
+    chips.push(`<button type="button" class="chip" data-qfeat="vegan" aria-pressed="${S.features.has("vegan")}">Vegan</button>`);
+    if (S.google && S.google.matched) chips.push(`<button type="button" class="chip" data-chip="rating" aria-pressed="${S.minRating === 4}">Rated 4+</button>`);
+    if (S.mosques.length) chips.push(`<button type="button" class="chip" data-qfeat="prayer" aria-pressed="${S.features.has("prayer")}">Mosque nearby</button>`);
     const top = cuisineCounts().slice(0, 5).map(([c]) => c);
     S.cuisines.forEach((c) => { if (!top.includes(c)) top.unshift(c); });
     top.slice(0, 6).forEach((c) => chips.push(`<button type="button" class="chip" data-cuisine="${esc(c)}" aria-pressed="${S.cuisines.has(c)}">${esc(cuisineLabel(c))}</button>`));
@@ -770,17 +827,19 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
         </div>
         <button type="button" class="iconbtn" data-close aria-label="Close">${I.close}</button>
       </div>
-      <div class="d-status ${p.halal === "local" || p.halal === "name" ? "is-" + p.halal : ""}"><b>${esc(h.title)}</b><p>${esc(h.text)}${p.cert ? " Certificate: " + esc(p.cert) + "." : ""}</p></div>
+      <div class="d-status ${["local", "name", "veg"].includes(p.halal) ? "is-" + p.halal : ""}"><b>${esc(h.title)}</b><p>${esc(h.text)}${p.cert ? " Certificate: " + esc(p.cert) + "." : ""}</p></div>
       <div class="d-actions">
         <button type="button" class="btn ${mine.saved ? "btn--primary" : "btn--soft"}" data-save="${esc(p.id)}" aria-pressed="${!!mine.saved}">${I.heart}<span>${mine.saved ? "In Want to go" : "Want to go"}</span></button>
         <button type="button" class="btn ${mine.visited ? "btn--teal" : "btn--soft"}" data-visit="${esc(p.id)}" aria-pressed="${!!mine.visited}">${I.check}<span>${mine.visited ? "Been there" : "Mark been there"}</span></button>
         <a class="btn btn--ghost" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">${I.dir}<span>Directions</span></a>
-        <a class="btn btn--ghost" href="https://www.google.com/maps/search/?api=1&query=${gq}" target="_blank" rel="noopener">${I.photo}<span>Photos &amp; reviews</span></a>
+        <a class="btn btn--ghost" href="${esc(p.menu || "https://www.google.com/maps/search/?api=1&query=" + gq)}" target="_blank" rel="noopener">${I.menu}<span>${p.menu ? "Menu" : "Menu &amp; photos"}</span></a>
+        ${grabCountry(p.lat, p.lon) ? `<button type="button" class="btn btn--ghost btn--wide" data-grab="${esc(p.id)}">${I.bag}<span>Order on Grab</span></button>` : ""}
       </div>
+      <section class="gbox" id="gbox" aria-label="Ratings and reviews from Google"${GKEY ? "" : " hidden"}></section>
       <dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
       <div class="mine">
         <h3>Nearby mosques</h3>
-        <div id="mosques"><button type="button" class="btn btn--soft btn--small" data-mosques="${esc(p.id)}">Find mosques within 1.5 km</button></div>
+        <div id="mosques">${p.mosque ? `<ul class="mosques"><li><a href="https://www.google.com/maps/dir/?api=1&destination=${p.mosque.lat},${p.mosque.lon}" target="_blank" rel="noopener">${esc(p.mosque.name)}</a><span class="num">${fmtKm(p.mosque.d)}</span></li></ul><button type="button" class="btn btn--soft btn--small" data-mosques="${esc(p.id)}">Show more within 1.5 km</button>` : `<button type="button" class="btn btn--soft btn--small" data-mosques="${esc(p.id)}">Find mosques within 1.5 km</button>`}</div>
       </div>
       <div class="mine" id="mineBox">${mineHTML(p, mine)}</div>
       <p class="d-foot">From OpenStreetMap${edited ? ", last changed " + esc(edited) : ""}. <a href="https://www.openstreetmap.org/${esc(p.id)}" target="_blank" rel="noopener">See on OpenStreetMap</a>. Wrong halal status? <a href="https://www.openstreetmap.org/note/new#map=19/${p.lat}/${p.lon}" target="_blank" rel="noopener">Tell the mappers</a>.</p>`;
@@ -790,6 +849,7 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
     d.scrollTop = 0;
     if (mosqueCache.has(p.id)) renderMosques(p, mosqueCache.get(p.id));
     markHot(p.id);
+    renderGoogle(p);
   }
   function mineHTML(p, mine) {
     if (!mine.visited) return `<h3>Your notes</h3><p class="hint">Mark it as Been there to rate it and note how the halal side felt.</p>`;
@@ -845,11 +905,175 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
       <section class="fgroup"><h3>Cuisine</h3><div class="chips chips--wrap">
         ${cc.length ? cc.map(([c, n]) => `<button type="button" class="chip" data-fcuisine="${esc(c)}" aria-pressed="${S.cuisines.has(c)}">${esc(cuisineLabel(c))} <span class="num">${n}</span></button>`).join("") : '<p class="note">No cuisines are listed for places here.</p>'}
       </div></section>
+      <section class="fgroup"><h3>Diet</h3><div class="chips chips--wrap">
+        ${DIET.map((f) => `<button type="button" class="chip" data-feat="${f.id}" aria-pressed="${S.features.has(f.id)}">${esc(f.label)}</button>`).join("")}
+      </div><p class="note">Pure veg places serve no meat or fish at all. Vegan means no animal products.</p></section>
+      ${GKEY ? `<section class="fgroup"><h3>Google rating and price</h3><div class="chips chips--wrap">
+        <button type="button" class="chip" data-f="rating" aria-pressed="${S.minRating === 4}">Rated 4+</button>
+        ${[1, 2, 3, 4].map((n) => `<button type="button" class="chip" data-fprice="${n}" aria-pressed="${S.prices.has(n)}">${PRICE_LABEL[n]}</button>`).join("")}
+      </div><p class="note">${S.google ? `Google matched ${S.google.matched} of the ${S.google.total} places here. Places it didn't match are hidden by these filters.` : "Ratings load from Google after the list."}</p></section>` : ""}
       <section class="fgroup"><h3>Good to have</h3><div class="chips chips--wrap">
         ${sameClock(S.center) ? `<button type="button" class="chip" data-f="open" aria-pressed="${S.open}">Open now</button>` : ""}
-        ${FEATURES.map((f) => `<button type="button" class="chip" data-feat="${f.id}" aria-pressed="${S.features.has(f.id)}">${esc(f.label)}</button>`).join("")}
-      </div>${sameClock(S.center) ? "" : '<p class="note">Open now appears when you are in the same time zone as this place.</p>'}</section>`;
+        ${FEATURES.filter((f) => !DIET.some((x) => x.id === f.id) && (f.id !== "family" || GKEY)).map((f) => `<button type="button" class="chip" data-feat="${f.id}" aria-pressed="${S.features.has(f.id)}">${esc(f.label)}</button>`).join("")}
+      </div><p class="note">${sameClock(S.center) ? "" : "Open now appears when you are in the same time zone as this place. "}${GKEY ? "Family friendly uses Google's data for kids. " : ""}No map or listing records women-only or family seating, so check that on arrival.</p></section>`;
     $("#applyFilters").textContent = `Show ${S.raw.filter((p) => passBase(p)).length} places`;
+  }
+
+
+  /* ---------------- Google Places (optional: ratings, reviews, prices, photos) ----------------
+     Needs CFG.google.key (a browser key locked to this site). Google content is never stored;
+     only Google place IDs are remembered, which Google allows. */
+  const GKEY = (CFG.google && CFG.google.key) || "";
+  let gLibP = null;
+  function loadGoogle() {
+    if (!GKEY) return Promise.resolve(null);
+    if (gLibP) return gLibP;
+    gLibP = new Promise((resolve) => {
+      try {
+        /* Google's official dynamic library loader */
+        ((g)=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({ key: GKEY, v: "weekly" });
+        google.maps.importLibrary("places").then(resolve, () => resolve(null));
+      } catch (e) { resolve(null); }
+    });
+    return gLibP;
+  }
+  const PRICE_LEVEL = { INEXPENSIVE: 1, MODERATE: 2, EXPENSIVE: 3, VERY_EXPENSIVE: 4, FREE: 0 };
+  const words = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\u0600-\u06ff ]+/g, " ").split(/\s+/).filter((w) => w.length > 1 && !/^(restaurant|restoran|nha|hang|cafe|the|and|halal|food|kitchen)$/.test(w));
+  function nameSim(a, b) {
+    const A = new Set(words(a)), B = new Set(words(b));
+    if (!A.size || !B.size) return 0;
+    let n = 0; A.forEach((w) => { if (B.has(w)) n++; });
+    return n / Math.min(A.size, B.size);
+  }
+  function gLoc(pl) { const l = pl.location; return l ? { lat: typeof l.lat === "function" ? l.lat() : l.lat, lon: typeof l.lng === "function" ? l.lng() : l.lng } : null; }
+  function gBrief(pl) {
+    return {
+      id: pl.id, name: pl.displayName || "", loc: gLoc(pl),
+      rating: pl.rating || 0, count: pl.userRatingCount || 0,
+      priceLevel: PRICE_LEVEL[pl.priceLevel] || 0,
+      kids: pl.goodForChildren === true, kidsMenu: pl.menuForChildren === true, delivery: pl.delivery === true
+    };
+  }
+  function boundsAround(c, km) {
+    const dLat = km / 111.32, dLon = km / (111.32 * Math.cos(c.lat * Math.PI / 180));
+    return { north: c.lat + dLat, south: c.lat - dLat, east: c.lon + dLon, west: c.lon - dLon };
+  }
+  const gArea = new Map();
+  const gIds = LS.get("gids", {});
+  async function enrichArea() {
+    if (!GKEY || !S.center || !S.raw.length) return;
+    const center = S.center, km = S.radius;
+    const key = center.lat.toFixed(3) + "," + center.lon.toFixed(3) + "," + km;
+    let found = gArea.get(key);
+    if (!found) {
+      const lib = await loadGoogle();
+      if (!lib) return;
+      try {
+        const out = await lib.Place.searchByText({
+          textQuery: "halal restaurant",
+          fields: ["id", "displayName", "location", "rating", "userRatingCount", "priceLevel", "goodForChildren", "menuForChildren", "delivery"],
+          locationRestriction: boundsAround(center, Math.min(km, 10)),
+          maxResultCount: 20
+        });
+        found = (out.places || []).map(gBrief).filter((g) => g.loc);
+      } catch (e) { found = []; }
+      gArea.set(key, found);
+    }
+    if (S.center !== center) return;
+    let matched = 0;
+    S.raw.forEach((p) => {
+      const g = found.find((x) => distKm(p, x.loc) < 0.09 && nameSim(p.name, x.name) >= 0.34);
+      if (g) { p.g = g; matched++; gIds[p.id] = g.id; }
+    });
+    LS.set("gids", gIds);
+    S.google = { matched, total: S.raw.length };
+    if (S.view === "explore" && !S.loading) renderExplore();
+  }
+  const gDetail = new Map();
+  const DETAIL_FIELDS = ["id", "displayName", "location", "rating", "userRatingCount", "priceLevel", "priceRange", "reviews", "reviewSummary", "generativeSummary", "photos", "googleMapsURI", "goodForChildren", "menuForChildren", "delivery", "takeout", "dineIn", "servesVegetarianFood", "restroom"];
+  async function googleFor(p) {
+    if (!GKEY) return null;
+    if (gDetail.has(p.id)) return gDetail.get(p.id);
+    const lib = await loadGoogle();
+    if (!lib) return null;
+    let pl = null;
+    try {
+      if (gIds[p.id]) {
+        pl = new lib.Place({ id: gIds[p.id] });
+        await pl.fetchFields({ fields: DETAIL_FIELDS });
+      } else {
+        const out = await lib.Place.searchByText({ textQuery: p.name, fields: DETAIL_FIELDS, locationBias: { center: { lat: p.lat, lng: p.lon }, radius: 150 }, maxResultCount: 3 });
+        pl = (out.places || []).map((x) => ({ x, loc: gLoc(x) })).filter((o) => o.loc && distKm(p, o.loc) < 0.25)
+          .sort((a, b) => nameSim(p.name, b.x.displayName) - nameSim(p.name, a.x.displayName))
+          .map((o) => o.x).find((x) => nameSim(p.name, x.displayName) >= 0.34 || distKm(p, gLoc(x)) < 0.04) || null;
+        if (pl) { gIds[p.id] = pl.id; LS.set("gids", gIds); }
+      }
+    } catch (e) { pl = null; }
+    gDetail.set(p.id, pl);
+    return pl;
+  }
+  function money(m, times) {
+    if (!m || m.units == null) return "";
+    const n = Number(m.units) * times;
+    try { return new Intl.NumberFormat(undefined, { style: "currency", currency: m.currencyCode, maximumFractionDigits: 0 }).format(n); }
+    catch (e) { return m.currencyCode + " " + n; }
+  }
+  function priceForTwo(pl) {
+    const r = pl.priceRange;
+    if (r && r.startPrice) {
+      const a = money(r.startPrice, 2), b = r.endPrice ? money(r.endPrice, 2) : "";
+      return b ? `About ${a}–${b} for two` : `About ${a} or more for two`;
+    }
+    const lv = PRICE_LEVEL[pl.priceLevel];
+    return lv ? `${PRICE_LABEL[lv]} (${["", "cheap", "moderate", "pricey", "very pricey"][lv]})` : "";
+  }
+  const starRow = (r) => `<span class="g-stars" aria-label="${r.toFixed(1)} out of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${r >= i - 0.25 ? "on" : r >= i - 0.75 ? "half" : ""}"></i>`).join("")}</span>`;
+  async function renderGoogle(p) {
+    const box = $("#gbox");
+    if (!box) return;
+    if (!GKEY) { box.hidden = true; return; }
+    box.innerHTML = '<p class="hint">Loading reviews and prices from Google…</p>';
+    const pl = await googleFor(p);
+    if ($("#detail").dataset.id !== p.id || !$("#gbox")) return;
+    if (!pl) { box.innerHTML = '<p class="hint">Google has no matching listing for this place.</p>'; return; }
+    const price = priceForTwo(pl);
+    const sum = (pl.reviewSummary && pl.reviewSummary.text) || (pl.generativeSummary && (pl.generativeSummary.overview || pl.generativeSummary.description)) || "";
+    const disc = (pl.reviewSummary && pl.reviewSummary.disclosureText) || (pl.generativeSummary && pl.generativeSummary.disclosureText) || "";
+    const photos = (pl.photos || []).slice(0, 3);
+    const reviews = (pl.reviews || []).slice(0, 3);
+    const traits = [];
+    if (pl.goodForChildren) traits.push("Good for kids");
+    if (pl.menuForChildren) traits.push("Kids' menu");
+    if (pl.servesVegetarianFood) traits.push("Vegetarian food");
+    if (pl.delivery) traits.push("Delivery");
+    if (pl.takeout) traits.push("Takeaway");
+    if (pl.restroom) traits.push("Restroom");
+    box.innerHTML = `
+      <div class="g-head">
+        ${pl.rating ? `<div class="g-score"><b class="num">${pl.rating.toFixed(1)}</b>${starRow(pl.rating)}<span>${(pl.userRatingCount || 0).toLocaleString()} reviews</span></div>` : '<div class="g-score"><span>No Google rating yet</span></div>'}
+        ${price ? `<div class="g-price"><span>Price</span><b>${esc(price)}</b></div>` : ""}
+      </div>
+      ${photos.length ? `<div class="g-photos">${photos.map((ph) => {
+        let src = ""; try { src = ph.getURI({ maxWidth: 480, maxHeight: 360 }); } catch (e) { src = ""; }
+        const by = (ph.authorAttributions || [])[0];
+        return src ? `<figure><img src="${esc(src)}" alt="Photo of ${esc(p.name)}" loading="lazy" width="240" height="180">${by ? `<figcaption><a href="${esc(by.uri || "#")}" target="_blank" rel="noopener">${esc(by.displayName || "")}</a></figcaption>` : ""}</figure>` : "";
+      }).join("")}</div>` : ""}
+      ${sum ? `<div class="g-sum"><h4>What people say</h4><p>${esc(sum)}</p>${disc ? `<small>${esc(disc)}</small>` : ""}</div>` : ""}
+      ${traits.length ? `<p class="g-traits">${traits.map((t) => `<span>${esc(t)}</span>`).join("")}</p>` : ""}
+      ${reviews.length ? `<ul class="g-reviews">${reviews.map((r) => {
+        const a = r.authorAttribution || {};
+        return `<li><div class="g-rv-top"><a href="${esc(a.uri || "#")}" target="_blank" rel="noopener">${esc(a.displayName || "Google user")}</a>${r.rating ? starRow(r.rating) : ""}<span>${esc(r.relativePublishTimeDescription || "")}</span></div><p>${esc((r.text || "").slice(0, 320))}${(r.text || "").length > 320 ? "…" : ""}</p></li>`;
+      }).join("")}</ul>` : ""}
+      <p class="g-foot"><a href="${esc(pl.googleMapsURI || "#")}" target="_blank" rel="noopener">All reviews, menu photos and dishes on Google Maps</a><span>Data from Google Maps</span></p>`;
+  }
+  function grabCountry(lat, lon) {
+    if (lat > 1.15 && lat < 1.48 && lon > 103.6 && lon < 104.1) return "sg";
+    if (inLocalHalal(lat, lon)) return "my";
+    if (lat > 5.6 && lat < 20.5 && lon > 97.3 && lon < 105.7) return "th";
+    if (inSparse(lat, lon)) return "vn";
+    if (lat > 4.5 && lat < 21.2 && lon > 116.9 && lon < 126.7) return "ph";
+    if (lat > -11 && lat < 6 && lon > 95 && lon < 141) return "id";
+    return "";
   }
 
   /* ---------------- Toast ---------------- */
@@ -905,6 +1129,14 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
     if (d.open) { e.preventDefault(); openDetail(d.open); return; }
     if (d.save) { toggleSave(d.save); return; }
     if (d.visit) { toggleVisit(d.visit); return; }
+    if (d.grab) {
+      const p = findPlace(d.grab); if (!p) return;
+      const cc = grabCountry(p.lat, p.lon);
+      try { navigator.clipboard && navigator.clipboard.writeText(p.name); } catch (err) { /* clipboard blocked */ }
+      toast("Name copied. Paste it into Grab's search");
+      window.open(`https://food.grab.com/${cc}/en/`, "_blank", "noopener");
+      return;
+    }
     if (d.mosques) { const p = findPlace(d.mosques); if (p) loadMosques(p); return; }
     if (d.close != null && t.closest("#detail")) { $("#detail").close(); return; }
     if (d.rate || d.verdict) {
@@ -919,6 +1151,8 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
     if (d.chip === "level") { S.level = S.level === "strict" ? (DEFAULT_LEVEL === "strict" ? "options" : DEFAULT_LEVEL) : "strict"; changed(); return; }
     if (d.chip === "open") { S.open = !S.open; changed(); return; }
     if (d.chip === "noalc") { S.noalc = !S.noalc; changed(); return; }
+    if (d.chip === "rating") { S.minRating = S.minRating ? 0 : 4; changed(); return; }
+    if (d.qfeat) { S.features.has(d.qfeat) ? S.features.delete(d.qfeat) : S.features.add(d.qfeat); changed(); return; }
     if (d.cuisine) { S.cuisines.has(d.cuisine) ? S.cuisines.delete(d.cuisine) : S.cuisines.add(d.cuisine); changed(); return; }
     if (d.act === "more") { S.shown += 40; renderExplore(); return; }
     if (d.act === "clear") { clearFilters(); changed(); return; }
@@ -933,10 +1167,13 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
       if (d.f === "certified") S.certified = !S.certified;
       if (d.f === "noalc") S.noalc = !S.noalc;
       if (d.f === "open") S.open = !S.open;
+      if (d.f === "rating") S.minRating = S.minRating ? 0 : 4;
+      if (d.fprice) { const n = +d.fprice; S.prices.has(n) ? S.prices.delete(n) : S.prices.add(n); }
       const y = $("#filters").scrollTop; renderFilterSheet(); $("#filters").scrollTop = y;
     }
   });
   function clearFilters() {
+    S.minRating = 0; S.prices.clear();
     S.level = DEFAULT_LEVEL; S.type = "all"; S.cuisines.clear(); S.features.clear(); S.open = S.noalc = S.certified = false;
   }
 
