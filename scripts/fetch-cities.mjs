@@ -87,8 +87,8 @@ for (const c of cfg.cities) {
   }
   const updated = new Date().toISOString();
   fs.writeFileSync(file, JSON.stringify({ updated, elements: slim }));
-  index.push({ slug: c.slug, name: c.name, country: c.country, lat: c.lat, lon: c.lon, radiusKm: c.radiusKm, localHalal: !!c.localHalal, count: slim.length, updated });
-  console.log(`  saved ${slim.length} places`);
+  index.push({ slug: c.slug, name: c.name, country: c.country, lat: c.lat, lon: c.lon, radiusKm: c.radiusKm, localHalal: !!c.localHalal, count: slim.filter((e) => e.tags.amenity !== "place_of_worship").length, mosques: slim.filter((e) => e.tags.amenity === "place_of_worship").length, updated });
+  console.log(`  saved ${slim.length} entries`);
   await new Promise((r) => setTimeout(r, 5000));
 }
 
