@@ -14,24 +14,13 @@ Edit **`config.js`** only:
 - `cities`: the cities on the home screen (name, country, lat, lon)
 - `sync`: Firebase settings for syncing lists between devices (same project as Leak Hunt). Set `enabled: false` to keep lists in the browser only.
 
-Commit the change and GitHub Pages republishes in about a minute. GitHub caches files for 10 minutes, so after editing `config.js`, `app.js` or `app.css`, bump the `?v=6` number on its link in `index.html` (for example to `?v=4`) and the change shows at once.
+Commit the change and GitHub Pages republishes in about a minute. GitHub caches files for 10 minutes, so after editing `config.js`, `app.js` or `app.css`, bump the `?v=7` number on its link in `index.html` (for example to `?v=4`) and the change shows at once.
 
 ## Trip cities (saved into the site)
 
 `trip-cities.json` lists the cities saved for the trip (Hanoi, Ha Long, Ho Chi Minh City, Da Nang, Hoi An, Kuala Lumpur, Penang). A GitHub Action (`.github/workflows/refresh-cities.yml`) fetches their halal places every Monday and saves them to `data/`. These load instantly and keep working when the public map servers are down. To add a city, add a line to `trip-cities.json` and commit; the Action runs on its own. To refresh by hand: Actions tab, Refresh trip cities, Run workflow.
 
 In Malaysia (`localHalal: true`) the site also shows untagged local Malay and Muslim-style places as **Local, likely halal**, and leaves out any tagged as serving alcohol or with pork in the name or cuisine.
-
-## Google ratings, reviews, price for two and photos (optional)
-
-Put a browser API key in `config.js` under `google.key`. Set it up once:
-
-1. console.cloud.google.com: new project, link billing.
-2. Enable **Maps JavaScript API** and **Places API (New)**.
-3. Credentials, create an API key. Application restriction: Websites, `https://darthvader2210.github.io/*`. API restriction: the two APIs above.
-4. Places API (New), Quotas: set the per-day limits to 60. Billing, Budgets: a $5 budget with email alerts.
-
-Each Google data type used here (area search, place details, photos) has 1,000 free requests a month; the daily cap keeps use inside that. What it adds: a rating on list cards (one area search per list), Rated 4+ and price filters, and in each place: rating, review count, price for two (Google's per-person range times two), Google's review summary, three reviews and three photos. Google content is shown live and never stored; only Google place IDs are remembered, which Google allows.
 
 ## Where the data comes from
 
