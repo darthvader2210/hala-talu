@@ -21,6 +21,8 @@
     close: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     star: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
     filter: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
+    chat: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>',
+    share: '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.3 10.8 7.4-4.3M8.3 13.2l7.4 4.3"/></svg>',
     menu: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
     bag: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>',
     restaurant: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1-3 4-3 8h3"/></svg>',
@@ -720,7 +722,7 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
       $("#placeSub").textContent = "";
       const busy = S.error === "busy";
       res.innerHTML = `<div class="state"><h2>${busy ? "The map service is busy" : "Couldn't load places"}</h2>
-        <p>${busy ? "Too many people are searching right now. Wait half a minute, then try again." : "Check your connection, then try again."}</p>
+        <p>${busy ? "Too many people are searching right now. Wait half a minute, then try again." : navigator.onLine === false ? "You're offline. Your trip cities still work without signal; other places need a connection." : "Check your connection, then try again."}</p>
         <button type="button" class="btn btn--primary" id="retry">Try again</button></div>`;
       $("#types").innerHTML = ""; $("#chips").innerHTML = "";
       renderMap(false);
@@ -820,6 +822,8 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
         <a class="btn btn--ghost" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">${I.dir}<span>Directions</span></a>
         <a class="btn btn--ghost" href="https://www.google.com/maps/search/?api=1&query=${gq}" target="_blank" rel="noopener">${I.star}<span>Reviews &amp; photos</span></a>
         <a class="btn btn--ghost" href="${esc(p.menu ? (/^https?:/i.test(p.menu) ? p.menu : "https://" + p.menu) : "https://www.google.com/maps/search/?api=1&query=" + gq)}" target="_blank" rel="noopener">${I.menu}<span>${p.menu ? "Menu" : "Menu photos"}</span></a>
+        <button type="button" class="btn btn--ghost" data-ask="${esc(p.id)}">${I.chat}<span>Ask staff</span></button>
+        <button type="button" class="btn btn--ghost" data-share="${esc(p.id)}">${I.share}<span>Share</span></button>
         ${grabCountry(p.lat, p.lon) ? `<button type="button" class="btn btn--ghost" data-grab="${esc(p.id)}">${I.bag}<span>Order on Grab</span></button>` : ""}
       </div>
       <div class="minimap" id="minimap" role="img" aria-label="Map showing where ${esc(p.name)} is"></div>
@@ -939,6 +943,29 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
     return "";
   }
 
+  /* ---------------- Share, location helper, offline ---------------- */
+  async function sharePlace(p) {
+    if (!p) return;
+    const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name)}%20${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
+    const status = HALAL[p.halal] ? HALAL[p.halal].badge : "";
+    const text = `${p.name} (${status}${p.cuisines.length ? ", " + p.cuisines.slice(0, 2).map(cuisineLabel).join(", ") : ""})`;
+    if (navigator.share) {
+      try { await navigator.share({ title: p.name, text, url: maps }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    window.open("https://wa.me/?text=" + encodeURIComponent(text + "\n" + maps), "_blank", "noopener");
+  }
+  function getHere(cb) {
+    if (!navigator.geolocation) { toast("Search a city first, then open prayer times"); return; }
+    navigator.geolocation.getCurrentPosition((pos) => {
+      me = { lat: pos.coords.latitude, lon: pos.coords.longitude, t: Date.now() }; LS.set("me", me);
+      cb({ lat: me.lat, lon: me.lon, label: "Near you" });
+    }, () => toast("Location is off. Search a city first, then open prayer times"), { timeout: 12000, maximumAge: 300000 });
+  }
+  window.addEventListener("offline", () => toast("You're offline. Trip cities and your lists still work"));
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+  }
+
   /* ---------------- Toast ---------------- */
   let toastT;
   function toast(msg) {
@@ -982,6 +1009,17 @@ nwr["amenity"~"^(restaurant|fast_food|food_court|cafe)$"]["name"~"nasi|mamak|war
     if (d.city != null) { searchAt(CFG.cities[+d.city]); return; }
     if (d.trip != null) { const t = TRIP[+d.trip]; if (t) searchAt({ name: t.name, sub: t.country, lat: t.lat, lon: t.lon, km: inSparse(t.lat, t.lon) ? 10 : Math.min(5, t.radiusKm) }); return; }
     if (d.near != null) { nearMe(); return; }
+    if (d.tool) {
+      const where = S.center ? { lat: S.center.lat, lon: S.center.lon, label: S.label } : me ? { lat: me.lat, lon: me.lon, label: "Near you" } : null;
+      if (!window.HalaTools) return;
+      if (d.tool === "phrases") HalaTools.openPhrases(where);
+      else if (where) HalaTools.openPrayer(where);
+      else { toast("Finding where you are for prayer times…"); getHere((w) => HalaTools.openPrayer(w)); }
+      return;
+    }
+    if (d.closedlg) { const dlg = document.getElementById(d.closedlg); if (dlg) dlg.close(); return; }
+    if (d.ask) { const p = findPlace(d.ask); if (p && window.HalaTools) HalaTools.openPhrases(p); return; }
+    if (d.share) { sharePlace(findPlace(d.share)); return; }
     if (d.mapbtn != null) {
       if (S.view === "explore") setMap(!document.body.classList.contains("show-map"));
       else if (S.center) { go("explore"); setMap(true); }

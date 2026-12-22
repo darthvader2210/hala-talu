@@ -4,7 +4,7 @@ window.HALA_CONFIG = {
   siteName: "Hala Talu",
 
   // Her name, used in the greeting. Leave "" for no name.
-  herName: "",
+  herName: "Talu",
 
   // Greeting on the home screen. {name} is replaced with herName.
   greeting: "Where are we eating, {name}?",

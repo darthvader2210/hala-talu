@@ -9,13 +9,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hala Talu">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23C24429'/%3E%3Ctext x='32' y='44' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='800' font-size='36' text-anchor='middle' fill='%23FFF5EE'%3EH%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="./app.css?v=7">
-<script src="./config.js?v=7"></script>
+<link rel="stylesheet" href="./app.css?v=8">
+<script src="./config.js?v=8"></script>
 </head>
 <body>
 <a class="skip" href="#results">Skip to results</a>
@@ -50,6 +53,20 @@
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
       Find halal food near me
     </button>
+  </section>
+
+  <section class="block">
+    <h2>Travel tools</h2>
+    <div class="tools">
+      <button type="button" class="tool" data-tool="phrases">
+        <span class="tool__icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span>
+        <b>Ask about halal</b><span>Phrases to show staff</span>
+      </button>
+      <button type="button" class="tool" data-tool="prayer">
+        <span class="tool__icon"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m12 7 2 5-2 5-2-5z"/></svg></span>
+        <b>Prayer times</b><span>Today's times and qibla</span>
+      </button>
+    </div>
   </section>
 
   <section class="block" id="tripBlock" hidden>
@@ -137,6 +154,28 @@
   <div class="sheet__inner" id="detailBody"></div>
 </dialog>
 
+<!-- Halal phrase card -->
+<dialog class="sheet" id="phrases" aria-labelledby="phTitle">
+  <div class="sheet__inner">
+    <div class="sheet__top">
+      <h2 id="phTitle">Ask about halal</h2>
+      <button class="iconbtn" type="button" data-closedlg="phrases" aria-label="Close"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div id="phraseBody"></div>
+  </div>
+</dialog>
+
+<!-- Prayer times and qibla -->
+<dialog class="sheet" id="prayer" aria-labelledby="prTitle">
+  <div class="sheet__inner">
+    <div class="sheet__top">
+      <h2 id="prTitle">Prayer times</h2>
+      <button class="iconbtn" type="button" data-closedlg="prayer" aria-label="Close"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div id="prayerBody"></div>
+  </div>
+</dialog>
+
 <!-- All filters -->
 <dialog class="sheet" id="filters" aria-labelledby="fTitle">
   <form method="dialog" class="sheet__inner filters" id="filterForm">
@@ -164,6 +203,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" defer></script>
-<script src="./app.js?v=7" defer></script>
+<script src="./tools.js?v=8" defer></script>
+<script src="./app.js?v=8" defer></script>
 </body>
 </html>
